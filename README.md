@@ -11,6 +11,15 @@ Pembaca PDF dan EPUB offline untuk Android 8.0 atau lebih baru. Rak awal kosong.
 
 Simpan file asli di tempat aman. Menghapus data aplikasi atau mencopot instalasi dapat menghapus salinan, progres, dan catatan lokal.
 
+## Fitur 1.4.0
+
+- **Mode fokus** — ketuk tengah halaman atau pilih **Aa → Mode fokus**. Ketuk tengah lagi atau tekan Kembali sekali untuk menampilkan kontrol.
+- **Timer** — buka **Aa → Timer membaca** atau ketuk progres di kiri bawah. Pilih 15, 30, atau 60 menit. Timer mengikuti waktu baca aktif. Timer berhenti sementara saat aplikasi di latar belakang, dialog terbuka, atau setelah tiga menit tanpa sentuhan. Sisa waktu tersimpan per buku saat keluar. Saat waktu habis, lanjutkan, tambah 15 menit, atau selesai.
+- **Estimasi selesai** — buka **Aa** setelah tiga sesi valid pada buku yang sama. Sesi disimpan saat pembaca ditutup atau aplikasi masuk latar belakang. Setiap sesi membutuhkan minimal 30 detik aktif dan kemajuan satu halaman PDF atau sekitar 40 kata EPUB. Aplikasi mengambil median hingga sembilan sesi terakhir dan mengabaikan lompatan besar. Posisi kata EPUB diperkirakan dari guliran per bab. Halaman bergambar tanpa teks dapat membuat estimasi tidak tersedia.
+- **Cadangan lokal** — buka **Pengaturan → Data saya**. Simpan ZIP data baca saja atau sertakan buku yang tersedia di perangkat. Arsip memuat metadata, posisi, riwayat, preferensi, penanda, dan catatan. Timer berjalan dan cache dikecualikan. **ZIP tidak dienkripsi.** Simpan di lokasi pribadi di luar ruang aplikasi.
+
+Untuk memulihkan, pilih **Pulihkan dari ZIP**, tinjau isinya, lalu ketuk **Gabungkan**. Nilai lokal dipertahankan saat terjadi konflik. Buku yang belum memiliki salinan lokal akan muncul setelah file asli yang sama diimpor kembali. Gunakan ZIP asli dari Bookshie dan sediakan ruang sementara untuk arsip beserta berkas yang dipulihkan. Untuk arsip data saja, simpan juga semua file asli secara terpisah.
+
 ## Pengembangan
 
 Lihat [rancangan pengembangan Bookshie versi 1.4–1.9](docs/rancangan-pengembangan.md) untuk prioritas fitur, desain penyimpanan lokal, dan kriteria pengujian offline.
@@ -24,6 +33,18 @@ Gunakan JDK 17 dan Android SDK 35. Buka proyek ini di Android Studio atau atur A
 - Uji antarmuka — jalankan `npm install --no-save playwright@1.56.1`, `npx playwright install chromium`, lalu `node tests/library.cjs`.
 
 Aplikasi menggunakan Java, Android WebView, PdfRenderer, dan jsoup. Lisensi ikon Lucide dan font tersedia di direktori assets.
+
+### Uji Android tanpa jaringan
+
+GitHub Actions menjalankan APK khusus pengujian pada emulator Android 13 dalam mode pesawat dengan Wi-Fi mati. PDF dan EPUB sintetis dibuat saat tes. Untuk menjalankannya sendiri pada emulator kosong dengan mode pesawat aktif, gunakan perintah berikut.
+
+```sh
+./gradlew -PofflineQa :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am instrument -w id.bookshie.reader.qa/id.baca.rak.OfflineChecks
+```
+
+Tes mengosongkan data paket uji `id.bookshie.reader.qa` saja. Cari keluaran `PASS offline`. Bangun ulang tanpa parameter `-PofflineQa` untuk mendapatkan APK biasa.
 
 ## Kontribusi
 

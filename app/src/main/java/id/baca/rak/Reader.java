@@ -131,7 +131,9 @@ public class Reader extends Base {
         if(total==0||session.first<0)return;
         String key="pace"+id;
         String history=pref.getString(key,"");
-        String sample=session.sample(history,isEpub);
+        String sample=session.sample(history,isEpub,pref.getFloat("furthest"+id,0));
+        if(session.furthest>pref.getFloat("furthest"+id,0))
+            pref.edit().putFloat("furthest"+id,(float)session.furthest).apply();
         if(!sample.equals(history))pref.edit().putString(key,sample).apply();
         session.first=-1;
     }
@@ -400,7 +402,14 @@ public class Reader extends Base {
         ed.apply();
     }
     @Override protected void onResume(){super.onResume();foreground=true;active=start=SystemClock.elapsedRealtime();tick.run();}
-    @Override protected void onPause(){saveOffset();record();finishSample();foreground=false;ui.removeCallbacks(tick);super.onPause();}
+    @Override protected void onPause(){
+        saveOffset();record();
+        if(ready)updateStats();
+        finishSample();
+        if(id!=null)pref.edit().putLong("timer"+id,session.remaining)
+            .putBoolean("paused"+id,session.paused).apply();
+        foreground=false;ui.removeCallbacks(tick);super.onPause();
+    }
     @Override public boolean dispatchTouchEvent(MotionEvent e){
         if(e.getActionMasked()==MotionEvent.ACTION_DOWN){long now=SystemClock.elapsedRealtime();if(now-active>180000)record();active=now;}
         return super.dispatchTouchEvent(e);
@@ -425,6 +434,8 @@ public class Reader extends Base {
         JSONObject mine=personal.lookup(id);
         if(mine==null){finish();return;}
         isEpub="EPUB".equals(mine.optString("y"));
+        session.remaining=pref.getLong("timer"+id,0);
+        session.paused=pref.getBoolean("paused"+id,false);
         paper=pref.getInt("paper",pref.getBoolean("invert",dark)?2:0);
         brightness(pref.getInt("light",0));
         LinearLayout root=bar();root.setOrientation(LinearLayout.VERTICAL);

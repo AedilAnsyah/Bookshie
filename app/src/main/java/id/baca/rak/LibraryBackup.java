@@ -54,7 +54,7 @@ final class LibraryBackup implements AutoCloseable {
             zip.setLevel(0);
             JSONObject files=new JSONObject(),prefs=new JSONObject(),catalog=new JSONObject();
             for(Map.Entry<String,?> entry:state.getAll().entrySet()){
-                if(!entry.getKey().startsWith("words"))prefs.put(entry.getKey(),entry.getValue());
+                if(!entry.getKey().matches("(words|timer|paused).*"))prefs.put(entry.getKey(),entry.getValue());
             }
             for(String id:books.library.getAll().keySet()){
                 JSONObject item=books.lookup(id);
@@ -136,6 +136,9 @@ final class LibraryBackup implements AutoCloseable {
         }
         if(key.matches("scroll[a-f0-9]{16}")){
             double f=data.getDouble(key);require(f>=0&&f<=1);return (float)f;
+        }
+        if(key.matches("furthest[a-f0-9]{16}")){
+            double f=data.getDouble(key);require(f>=0&&f<=Float.MAX_VALUE);return (float)f;
         }
         if(key.matches("marks[a-f0-9]{16}")){
             JSONObject marks=new JSONObject(data.getString(key));

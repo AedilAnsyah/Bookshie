@@ -32,8 +32,8 @@ final class ReadingSession {
         position=at;
         furthest=Math.max(furthest,at);
     }
-    String sample(String history,boolean epub){
-        double units=furthest-first;
+    String sample(String history,boolean epub,double previous){
+        double units=furthest-Math.max(first,previous);
         double rate=units*60000/Math.max(elapsed,1);
         if(elapsed<30000 || units<(epub?40:1) || rate>(epub?900:6))return history;
         String[] values=history.isEmpty()?new String[0]:history.split(",");

@@ -35,13 +35,14 @@ public final class OfflineChecks extends Instrumentation {
         String history="";
         for(int i=0;i<3;i++){
             s.reset(0);s.advance(180000);s.observe(1,1);
-            history=s.sample(history,false);
+            history=s.sample(history,false,0);
             if(i<2)check(ReadingSession.minutes(history,60)==-1,"insufficient data");
         }
         check(ReadingSession.minutes(history,60)==180,"median");
-        s.observe(10,1);check(s.sample(history,false).equals(history),"jump");
+        check(s.sample(history,false,1).equals(history),"rereading");
+        s.observe(10,1);check(s.sample(history,false,0).equals(history),"jump");
         s.reset(0);s.advance(60000);s.observe(200,900);
-        check(ReadingSession.minutes("200,200,200",600)==3&&!s.sample("",true).isEmpty(),"words");
+        check(ReadingSession.minutes("200,200,200",600)==3&&!s.sample("",true,0).isEmpty(),"words");
     }
     static byte[] pdf()throws Exception{
         ByteArrayOutputStream out=new ByteArrayOutputStream();

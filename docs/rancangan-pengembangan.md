@@ -2,6 +2,8 @@
 
 **Usulan versi 1.4–1.9 · Acuan awal versi 1.3 · Android 8.0 ke atas**
 
+Versi [1.4.0](../README.md#fitur-140) mencakup mode fokus, timer, estimasi selesai, serta pencadangan dan pemulihan lokal. Sorotan, pencarian isi EPUB, dan pengembangan dukungan teks PDF tetap dalam rencana 1.4.x. Versi 1.4.0 mempertahankan penyimpanan sebelumnya tanpa migrasi database.
+
 Bookshie membantu pembaca mengelola buku sendiri, membaca tanpa koneksi, dan menemukan kembali gagasan yang ingin diingat. Ukuran keberhasilan utamanya sederhana. Setelah mengaktifkan mode pesawat, pembaca bisa mengimpor buku dari penyimpanan lokal, melanjutkan bacaan, mencatat kutipan, dan memulihkan data dari cadangan.
 
 Dokumen ini memandu urutan pekerjaan. Nomor versi menunjukkan sasaran pengembangan. Tanggal rilis dan pilihan pustaka masih terbuka. Fitur di bagian rencana belum tentu tersedia di aplikasi.
