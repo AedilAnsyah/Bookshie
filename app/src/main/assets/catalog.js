@@ -1,0 +1,1 @@
+const books=[];const groups=["Fiksi Kontemporer & Sastra Nusantara", "Misteri, Thriller & Petualangan", "Fantasi & Fiksi Ilmiah", "Sastra Klasik & Fiksi Filosofis", "Pengembangan Diri & Produktivitas", "Psikologi & Hubungan", "Filsafat & Stoikisme", "Bisnis, Kepemimpinan & Keuangan", "Sains, Sejarah & Ekonomi"];
