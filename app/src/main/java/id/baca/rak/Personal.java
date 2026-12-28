@@ -44,9 +44,9 @@ final class Personal {
         s=s.replaceAll("\\s+"," ").trim();
         return s.substring(0,Math.min(180,s.length()));
     }
-    private void thumbnail(Bitmap image,String id){
+    private void thumbnail(File dest,Bitmap image,String id){
         if(image==null)return;
-        try(FileOutputStream out=new FileOutputStream(new File(dir,id+".jpg"))){
+        try(FileOutputStream out=new FileOutputStream(new File(dest,id+".jpg"))){
             Bitmap thumb=Bitmap.createScaledBitmap(image,270,Math.max(1,Math.min(500,270*image.getHeight()/image.getWidth())),true);
             thumb.compress(Bitmap.CompressFormat.JPEG,84,out);
             if(thumb!=image)thumb.recycle();
@@ -54,12 +54,16 @@ final class Personal {
     }
     String add(Uri uri)throws Exception{
         if(!"content".equals(uri.getScheme()))throw new IOException("Pilih file dari penyimpanan");
-        String source=name(uri),title=source.replaceFirst("(?i)\\.(pdf|epub)$",""),author="Penulis belum diisi";
+        String source=name(uri),title=source.replaceFirst("(?i)\\.(pdf|epub)$","");
+        return importStream(app.getContentResolver().openInputStream(uri),title);
+    }
+    String importStream(InputStream input,String title)throws Exception{
+        String author="Penulis belum diisi";
         File tmp=File.createTempFile("import",".part",dir);
         try{
             MessageDigest digest=MessageDigest.getInstance("SHA-256");
             int head=-1;
-            try(InputStream in=app.getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(tmp)){
+            try(InputStream in=input;FileOutputStream out=new FileOutputStream(tmp)){
                 if(in==null)throw new IOException("Berkas tidak terbaca");
                 byte[] buf=new byte[131072];int n;
                 while((n=in.read(buf))!=-1){
@@ -71,11 +75,27 @@ final class Personal {
             for(byte b:digest.digest())key.append(String.format(Locale.ROOT,"%02x",b&255));
             String id=key.substring(0,16);
             if(library.contains(id)&&file(id).exists())return null;
-            int count;
             boolean epub=head=='P';
+            String[] meta={title,author};
+            int count=inspect(tmp,epub,id,dir,meta);
+            title=meta[0];author=meta[1];
+            JSONObject item=new JSONObject().put("id",id).put("t",clean(title,"Buku pribadi")).put("a",clean(author,"Penulis belum diisi"))
+                .put("n",count).put("y",epub?"EPUB":"PDF").put("c",9).put("mine",true).put("added",System.currentTimeMillis());
+            JSONObject pending=lookup(id);
+            if(pending!=null){
+                for(String field:new String[]{"t","a","c","added"})item.put(field,pending.get(field));
+            }
+            if(!tmp.renameTo(file(id)))throw new IOException("Gagal menyimpan salinan");
+            if(!library.edit().putString(id,item.toString()).commit())throw new IOException("Penyimpanan penuh");
+            return id;
+        }finally{tmp.delete();}
+    }
+    int inspect(File tmp,boolean epub,String id,File dest,String[] meta)throws Exception{
+            int count;
+
             if(epub){
                 try(Epub book=new Epub(tmp)){
-                    title=clean(book.title,title);author=clean(book.author,author);count=book.paths.size();
+                    if(meta!=null){meta[0]=clean(book.title,meta[0]);meta[1]=clean(book.author,meta[1]);}count=book.paths.size();
                     try{
                         byte[] img=book.coverBytes();
                         if(img!=null){
@@ -83,7 +103,7 @@ final class Personal {
                             opt.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(img,0,img.length,opt);
                             opt.inJustDecodeBounds=false;opt.inSampleSize=1;
                             while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>800)opt.inSampleSize*=2;
-                            thumbnail(BitmapFactory.decodeByteArray(img,0,img.length,opt),id);
+                            thumbnail(dest,BitmapFactory.decodeByteArray(img,0,img.length,opt),id);
                         }
                     }catch(Exception ignored){}
                 }
@@ -95,16 +115,11 @@ final class Personal {
                         Bitmap image=Bitmap.createBitmap(270,Math.max(1,Math.min(500,270*page.getHeight()/page.getWidth())),Bitmap.Config.ARGB_8888);
                         image.eraseColor(Color.WHITE);
                         page.render(image,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                        thumbnail(image,id);
+                        thumbnail(dest,image,id);
                     }
                 }
             }
-            JSONObject item=new JSONObject().put("id",id).put("t",clean(title,"Buku pribadi")).put("a",clean(author,"Penulis belum diisi"))
-                .put("n",count).put("y",epub?"EPUB":"PDF").put("c",9).put("mine",true).put("added",System.currentTimeMillis());
-            if(!tmp.renameTo(file(id)))throw new IOException("Gagal menyimpan salinan");
-            if(!library.edit().putString(id,item.toString()).commit())throw new IOException("Penyimpanan penuh");
-            return id;
-        }finally{tmp.delete();}
+        return count;
     }
     String cover(String id){
         if(!id.matches("[a-f0-9]{16}"))return "";
@@ -128,7 +143,7 @@ final class Personal {
         new File(dir,id+".jpg").delete();
         library.edit().remove(id).apply();
         SharedPreferences.Editor e=app.getSharedPreferences("rak",0).edit();
-        for(String k:new String[]{"last","p","fav","scroll","marks","readms"})e.remove(k+id);
+        for(String k:new String[]{"last","p","fav","scroll","marks","readms","pace","words","fit"})e.remove(k+id);
         e.apply();
         return true;
     }

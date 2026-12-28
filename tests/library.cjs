@@ -15,6 +15,7 @@ const {pathToFileURL} = require('node:url')
    const state={week:Array.from({length:7},(_,i)=>[i,i+1,false]),streak:0,goal:20,today:0}
    let books=[]
    window.Baca={
+    backupSize:()=> '128 KB',transfer:code=>window.selectedCode=code,
     personalBooks:()=>JSON.stringify(books),cover:()=>'',state:()=>JSON.stringify(state),
     choose(){
      books=[{id:'abcd1234abcd1234',mine:true,c:9,y:'EPUB',a:'A & B',t:'Buku <uji>',n:3}]
@@ -29,6 +30,13 @@ const {pathToFileURL} = require('node:url')
   await p.goto(pathToFileURL(path.resolve(__dirname,'../app/src/main/assets/index.html')).href)
   const home=()=>p.click('nav button:first-child')
   assert.equal(await p.evaluate(()=>books.length),0)
+  await p.click('nav button:last-child')
+  for(const [label,code] of [['Sertakan buku',42],['Cadangkan data saja',41],['Pulihkan dari ZIP',43]]){
+   await p.click('text=Data saya')
+   await p.click('text='+label)
+   assert.equal(await p.evaluate(()=>window.selectedCode),code)
+  }
+  await home()
   await p.click('.hero .pill')
   await p.click('text=Pilih file')
   await p.click('.book')

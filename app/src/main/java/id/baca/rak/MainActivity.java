@@ -44,8 +44,87 @@ public class MainActivity extends Base {
     Personal personal;
     final java.util.concurrent.ExecutorService imports=java.util.concurrent.Executors.newSingleThreadExecutor();
     boolean busy;
+    LibraryBackup preview;
+    AlertDialog waitBox;
+    void transferPicker(int code){
+        if(busy)return;
+        Intent intent=new Intent(code==43?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType(code==43?"*/*":"application/zip")
+            .putExtra(Intent.EXTRA_LOCAL_ONLY,true);
+        if(code!=43)intent.putExtra(Intent.EXTRA_TITLE,"Bookshie-"+LocalDate.now()+(code==42?"-lengkap":"-data")+".zip");
+        try{startActivityForResult(intent,code);}
+        catch(ActivityNotFoundException e){message("Pemilih berkas tidak tersedia.");}
+    }
+    void message(String text){
+        new AlertDialog.Builder(this).setTitle("Data saya").setMessage(text).setPositiveButton("Tutup",null).show();
+    }
+    void waiting(String title){
+        busy=true;
+        waitBox=new AlertDialog.Builder(this).setMessage(title).setCancelable(false).show();
+    }
+    void doneWaiting(){
+        busy=false;
+        if(waitBox!=null)waitBox.dismiss();
+    }
+    void failed(){
+        runOnUiThread(()->{
+            if(isDestroyed())return;
+            doneWaiting();message("Proses gagal. Periksa format ZIP Bookshie, izin berkas, dan ruang kosong. Gunakan cadangan asli yang belum diubah.");
+        });
+    }
+    void transfer(int request,android.net.Uri uri){
+        if(busy||uri==null||!"content".equals(uri.getScheme()))return;
+        waiting(request==43?"Memeriksa isi cadangan…":"Menyimpan cadangan…");
+        imports.execute(()->{
+            LibraryBackup archive=null;
+            try{
+                archive=new LibraryBackup(personal);
+                if(request==43){
+                    archive.preview(getContentResolver().openInputStream(uri));
+                    LibraryBackup checked=archive;
+                    runOnUiThread(()->confirm(checked));
+                }else{
+                    try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        archive.write(out,request==42);
+                    }
+                    archive.close();
+                    runOnUiThread(()->{if(!isDestroyed()){doneWaiting();message("Cadangan tersimpan. Simpan ZIP di tempat aman.");}});
+                }
+            }catch(Exception|OutOfMemoryError e){if(archive!=null)archive.close();failed();}
+        });
+    }
+    void confirm(LibraryBackup archive){
+        if(isDestroyed()||isFinishing()){archive.close();return;}
+        preview=archive;
+        doneWaiting();
+        String text=archive.titles.size()+" buku · "+archive.notes+" penanda\n"+archive.conflicts+
+            " buku sudah terdaftar. Data yang ada tetap dipakai.\nUkuran buku baru sekitar "+
+            android.text.format.Formatter.formatShortFileSize(this,archive.bytes)+".";
+        if(archive.missing>0)text+="\n\nImpor ulang "+archive.missing+" berkas asli yang sama agar bukunya muncul bersama progresnya.";
+        new AlertDialog.Builder(this).setTitle("Pulihkan data?").setMessage(text)
+            .setNegativeButton("Batal",null).setOnDismissListener(d->{if(preview==archive){archive.close();preview=null;}})
+            .setPositiveButton("Gabungkan",(d,w)->{
+                preview=null;waiting("Memulihkan data…");
+                imports.execute(()->{
+                    try(LibraryBackup job=archive){
+                        job.merge();
+                        runOnUiThread(()->{
+                            if(isDestroyed())return;
+                            doneWaiting();dark=pref.getBoolean("dark",false);bars(dark);
+                            web.evaluateJavascript("redrawCatalog();refresh();go('home',-1,true)",null);
+                            message("Pemulihan selesai."+(job.missing>0?" Impor ulang berkas asli untuk menghubungkan progres.":""));
+                        });
+                    }catch(Exception e){failed();}
+                });
+            }).show();
+    }
+
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request>=41&&request<=43){
+            if(result==RESULT_OK&&data!=null)transfer(request,data.getData());
+            return;
+        }
         if(request!=40||result!=RESULT_OK||data==null)return;
         java.util.ArrayList<android.net.Uri> files=new java.util.ArrayList<>();
         if(data.getClipData()!=null){
@@ -82,6 +161,10 @@ public class MainActivity extends Base {
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
         personal=new Personal(this);web=new WebView(this);
+        try{LibraryBackup.recover(personal);}catch(Exception e){
+            android.widget.Toast.makeText(this,"Kosongkan ruang lalu buka lagi untuk memulihkan data.",android.widget.Toast.LENGTH_LONG).show();
+            finish();return;
+        }
         web.setBackgroundColor(Color.parseColor(dark?"#101324":"#fcfbf8"));
         WebSettings settings=web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -104,6 +187,14 @@ public class MainActivity extends Base {
         web.loadUrl("file:///android_asset/index.html");
     }
     public class Bridge {
+        @JavascriptInterface public void transfer(int code){
+            if(code>=41&&code<=43)runOnUiThread(()->transferPicker(code));
+        }
+        @JavascriptInterface public String backupSize(){
+            long size=0;
+            for(String id:personal.library.getAll().keySet())size+=personal.file(id).length();
+            return android.text.format.Formatter.formatShortFileSize(MainActivity.this,size);
+        }
         @JavascriptInterface public void choose(){
             runOnUiThread(()->{
                 if(busy)return;
@@ -170,5 +261,5 @@ public class MainActivity extends Base {
         resumed=true;
     }
     @Override public void onBackPressed(){web.evaluateJavascript("window.goBack && goBack()",result->{if(!"true".equals(result))moveTaskToBack(true);});}
-    @Override protected void onDestroy(){imports.shutdown();web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){if(preview!=null)preview.close();imports.shutdown();web.destroy();super.onDestroy();}
 }

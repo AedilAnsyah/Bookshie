@@ -6,10 +6,15 @@ android {
         applicationId 'id.bookshie.reader'
         minSdk 26
         targetSdk 35
-        versionCode 4
-        versionName "1.3"
+        versionCode 5
+        versionName "1.4.0"
     }
     androidResources { noCompress += ["pdf", "jpg", "woff2"] }
+    if (project.hasProperty('offlineQa')) {
+        buildTypes.debug.applicationIdSuffix = '.qa'
+        sourceSets.debug.java.srcDir 'src/qa/java'
+        sourceSets.debug.manifest.srcFile 'src/qa/AndroidManifest.xml'
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

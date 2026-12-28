@@ -1,0 +1,141 @@
+package id.baca.rak;
+
+import android.app.*;
+import android.os.*;
+import android.content.*;
+import android.graphics.pdf.PdfDocument;
+import java.io.*;
+import java.util.zip.*;
+
+public final class OfflineChecks extends Instrumentation {
+    static void check(boolean ok,String why){if(!ok)throw new AssertionError(why);}
+    @Override public void onCreate(Bundle args){super.onCreate(args);start();}
+    @Override public void onStart(){
+        Bundle result=new Bundle();
+        try{
+            Context context=getTargetContext();
+            check("id.bookshie.reader.qa".equals(context.getPackageName()),"QA package required");
+            check(context.checkSelfPermission("android.permission.INTERNET")!=0,"network");
+            testClock();
+            testLibrary(context);
+            result.putString("result","PASS offline clock, pace, PDF, EPUB, backup, restore, rollback and reader");
+            finish(Activity.RESULT_OK,result);
+        }catch(Throwable error){
+            result.putString("error",android.util.Log.getStackTraceString(error));
+            finish(Activity.RESULT_CANCELED,result);
+        }
+    }
+    void testClock(){
+        ReadingSession s=new ReadingSession();
+        for(int duration:new int[]{15,30,60}){
+            s.start(duration);s.advance(1000);s.paused=true;s.advance(9000);
+            check(s.remaining==duration*60000-1000,"pause");
+            s.paused=false;s.advance(s.remaining);check(s.expired&&s.clock().equals("00:00"),"end");
+        }
+        String history="";
+        for(int i=0;i<3;i++){
+            s.reset(0);s.advance(180000);s.observe(1,1);
+            history=s.sample(history,false);
+            if(i<2)check(ReadingSession.minutes(history,60)==-1,"insufficient data");
+        }
+        check(ReadingSession.minutes(history,60)==180,"median");
+        s.observe(10,1);check(s.sample(history,false).equals(history),"jump");
+        s.reset(0);s.advance(60000);s.observe(200,900);
+        check(ReadingSession.minutes("200,200,200",600)==3&&!s.sample("",true).isEmpty(),"words");
+    }
+    static byte[] pdf()throws Exception{
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        PdfDocument pdf=new PdfDocument();
+        try{
+            for(int i=1;i<=3;i++){
+                PdfDocument.Page p=pdf.startPage(new PdfDocument.PageInfo.Builder(300,500,i).create());
+                p.getCanvas().drawText("Test "+i,10,30,new android.graphics.Paint());
+                pdf.finishPage(p);
+            }
+            pdf.writeTo(out);
+        }finally{pdf.close();}
+        return out.toByteArray();
+    }
+    static byte[] epub()throws Exception{
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        try(ZipOutputStream z=new ZipOutputStream(out)){
+            z.putNextEntry(new ZipEntry("META-INF/container.xml"));
+            z.write("<container><rootfiles><rootfile full-path='book.opf'/></rootfiles></container>".getBytes());
+            z.putNextEntry(new ZipEntry("book.opf"));
+            z.write("<package><metadata><title>Uji</title></metadata><manifest><item id='a' href='a.xhtml' media-type='application/xhtml+xml'/></manifest><spine><itemref idref='a'/></spine></package>".getBytes());
+            z.putNextEntry(new ZipEntry("a.xhtml"));
+            z.write("<html><body><p>Satu dua tiga empat lima</p></body></html>".getBytes());
+        }
+        return out.toByteArray();
+    }
+    void testLibrary(Context context)throws Exception{
+        Personal p=new Personal(context);
+        SharedPreferences prefs=context.getSharedPreferences("rak",0);
+        LibraryBackup.recover(p);
+        for(String key:p.library.getAll().keySet())p.remove(key);
+        prefs.edit().clear().commit();
+        byte[] pdf=pdf(),epub=epub();
+        String id=p.importStream(new ByteArrayInputStream(pdf),"Uji");
+        String other=p.importStream(new ByteArrayInputStream(epub),"Uji");
+        p.change(id,"Contoh","Anonim",2);
+        prefs.edit().putInt("p"+id,1).putFloat("scroll"+other,.4f).putBoolean("fav"+id,true)
+            .putLong("readms"+id,90000L).putString("marks"+id,"{\"1\":{\"note\":\"Tes\"}}").putInt("goal",25).commit();
+        ByteArrayOutputStream full=new ByteArrayOutputStream(),data=new ByteArrayOutputStream();
+        try(LibraryBackup b=new LibraryBackup(p)){b.write(full,true);b.write(data,false);}
+        check(p.remove(id)&&p.remove(other),"remove");
+        prefs.edit().clear().commit();
+        try(LibraryBackup b=new LibraryBackup(p)){
+            b.preview(new ByteArrayInputStream(data.toByteArray()));
+            check(b.missing==2&&b.notes==1,"preview data");b.merge();
+        }
+        check(p.all().length()==0,"pending");
+        p.importStream(new ByteArrayInputStream(pdf),"New");
+        check(p.lookup(id).getString("t").equals("Contoh")&&prefs.getInt("p"+id,0)==1,"relink");
+        p.remove(id);p.remove(other);prefs.edit().clear().commit();
+        try(LibraryBackup b=new LibraryBackup(p)){
+            b.preview(new ByteArrayInputStream(full.toByteArray()));
+            check(b.missing==0&&b.conflicts==0,"full");b.merge();
+        }
+        check(p.all().length()==2&&prefs.getLong("readms"+id,0)==90000&&prefs.getFloat("scroll"+other,0)==.4f
+            &&prefs.getBoolean("fav"+id,false)&&prefs.getInt("goal",0)==25&&prefs.getString("marks"+id,"").contains("Tes"),"restore");
+        prefs.edit().putInt("goal",45).commit();
+        try(LibraryBackup b=new LibraryBackup(p)){
+            b.preview(new ByteArrayInputStream(full.toByteArray()));
+            check(b.conflicts==2,"conflicts");b.merge();
+        }
+        check(prefs.getInt("goal",0)==45&&p.all().length()==2,"keep");
+        try(LibraryBackup b=new LibraryBackup(p)){
+            b.preview(new ByteArrayInputStream(full.toByteArray(),0,100));throw new AssertionError("bad zip");
+        }catch(IOException expected){}
+        prefs.edit().putBoolean("pending",true).commit();
+        try(FileOutputStream out=new FileOutputStream(new File(p.dir,"restore.pending"))){
+            out.write("{\"keys\":[\"pending\"],\"ids\":[],\"files\":[]}".getBytes());
+        }
+        LibraryBackup.recover(p);
+        check(!prefs.contains("pending")&&p.all().length()==2,"rollback");
+        for(String key:new String[]{id,other}){
+            Reader reader=(Reader)startActivitySync(new Intent(context,Reader.class).putExtra("id",key)
+                .putExtra("title","Uji").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            boolean[] ready={false};
+            for(int i=0;i<100&&!ready[0];i++){
+                SystemClock.sleep(100);
+                runOnMainSync(()->ready[0]=reader.ready&&(!reader.isEpub||reader.words!=null));
+            }
+            check(ready[0],"reader ready "+key.equals(other));
+            boolean[] ok={false};
+            runOnMainSync(()->{
+                reader.focus();
+                boolean hidden=reader.top.getVisibility()==8&&reader.bottom.getVisibility()==8;
+                reader.onBackPressed();
+                reader.session.start(15);
+                reader.foreground=true;reader.active=reader.start=SystemClock.elapsedRealtime()-2000;
+                reader.record();long left=reader.session.remaining;
+                reader.foreground=false;reader.start-=5000;reader.record();
+                ok[0]=hidden&&!reader.focused&&!reader.isFinishing()&&left<=898000&&reader.session.remaining==left
+                    &&(!reader.isEpub||reader.words[1]==5);
+                reader.finish();
+            });
+            check(ok[0],"focus, time and words");waitForIdleSync();
+        }
+    }
+}

@@ -70,9 +70,89 @@ public class Reader extends Base {
         sheet.setVisibility(View.GONE);
     }
     final Runnable offsetTask=()->{saveOffset();updateStats();};
+    final ReadingSession session=new ReadingSession();
+    volatile boolean stopCounting;
+    long[] words;
+    boolean focused;
     void focus(){
-        int v=top.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE;
-        top.setVisibility(v);bottom.setVisibility(v);
+        focused=!focused;
+        int visibility=focused?View.GONE:View.VISIBLE;
+        top.setVisibility(visibility);bottom.setVisibility(visibility);
+        if(focused)getWindow().getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        else bars(dark);
+    }
+    @Override public void onBackPressed(){if(focused)focus();else finish();}
+    void countWords(File file){
+        if(!isEpub||pref.contains("words"+id)){
+            if(isEpub)try{
+                JSONArray saved=new JSONArray(pref.getString("words"+id,"[]"));
+                long[] counts=new long[saved.length()];
+                for(int i=0;i<counts.length;i++)counts[i]=saved.getLong(i);
+                if(counts.length==total+1)words=counts;
+            }catch(Exception ignored){}
+            if(!isEpub||words!=null)return;
+        }
+        Thread worker=new Thread(()->{
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            try(Epub book=new Epub(file)){
+                long[] counts=new long[book.paths.size()+1];
+                JSONArray cache=new JSONArray().put(0);
+                for(int i=0;i<counts.length-1;i++){
+                    if(stopCounting)return;
+                    String body=book.parse(book.paths.get(i),false).body().text();
+                    java.util.regex.Matcher tokens=java.util.regex.Pattern.compile("\\S+").matcher(body);
+                    long n=0;while(tokens.find())n++;
+                    counts[i+1]=counts[i]+n;cache.put(counts[i+1]);
+                }
+                if(!stopCounting){
+                    pref.edit().putString("words"+id,cache.toString()).apply();
+                    ui.post(()->{if(!stopCounting){words=counts;session.first=-1;}});
+                }
+            }catch(Exception|OutOfMemoryError ignored){}
+        },"Bookshie-word-count");
+        worker.start();
+    }
+    double progressUnits(){
+        if(!isEpub)return page;
+        if(words==null)return 0;
+        return words[page]+(words[page+1]-words[page])*(range()==0?1:fraction());
+    }
+    String estimate(){
+        if(isEpub&&(words==null||words[total]==0))return "Jumlah kata belum tersedia";
+        double left=(isEpub?words[total]:total-1)-progressUnits();
+        int mins=ReadingSession.minutes(pref.getString("pace"+id,""),left);
+        if(mins<0)return "Belum cukup data · perlu 3 sesi baca";
+        if(mins==0)return "Akhir buku";
+        return "Sekitar "+(mins>=60?mins/60+" jam ":"")+(mins%60==0?"":mins%60+" mnt ")
+            +"· "+(int)Math.ceil(mins/(double)goal())+" hari sesuai target";
+    }
+    void finishSample(){
+        if(total==0||session.first<0)return;
+        String key="pace"+id;
+        String history=pref.getString(key,"");
+        String sample=session.sample(history,isEpub);
+        if(!sample.equals(history))pref.edit().putString(key,sample).apply();
+        session.first=-1;
+    }
+    void timerMenu(){
+        String[] items=session.remaining>0?
+            new String[]{session.paused?"Lanjutkan timer":"Jeda timer","Hentikan timer","15 menit","30 menit","60 menit"}:
+            new String[]{"15 menit","30 menit","60 menit"};
+        present(alert().setTitle(session.remaining>0?"Timer · "+session.clock():"Timer membaca")
+            .setItems(items,(d,i)->{
+                if(items.length==5&&i==0)session.paused=!session.paused;
+                else if(items.length==5&&i==1)session.start(0);
+                else session.start(new int[]{15,30,60}[i-(items.length-3)]);
+                updateStats();
+            }).setNegativeButton("Batal",null));
+    }
+    void checkTimer(){
+        if(!session.expired||dialog||!foreground||isFinishing()||isDestroyed())return;
+        session.expired=false;
+        present(alert().setTitle("Waktu baca selesai").setMessage("Mau melanjutkan dari sini?")
+            .setPositiveButton("Lanjut baca",null).setNeutralButton("+15 menit",(d,w)->session.start(15))
+            .setNegativeButton("Selesai",(d,w)->finish()));
     }
     void step(int dir){
         if(!isEpub){show(page+dir);return;}
@@ -107,6 +187,8 @@ public class Reader extends Base {
         long mins=time(LocalDate.now())/60000;
         float where=isEpub?(page+(range()==0?1:fraction())):page+1;
         String line=Math.round(where*100/total)+"%   ·   Hari ini "+mins+"/"+goal()+" mnt";
+        if(ready&&(!isEpub||words!=null))session.observe(progressUnits(),isEpub?900:1);
+        if(session.remaining>0)line=Math.round(where*100/total)+"%  ·  "+(session.paused?"Jeda ": "Timer ")+session.clock();
         if(!line.contentEquals(stats.getText()))stats.setText(line);
         bookmark.setText(marks().has(""+page)?"★":"☆");
     }
@@ -231,7 +313,7 @@ public class Reader extends Base {
         options.addView(b,-1,dp(43));
     }
     void options(){
-        if(total==0)return;
+        if(!ready)return;
         ScrollView scroll=new ScrollView(this);LinearLayout opts=bar();opts.setOrientation(LinearLayout.VERTICAL);
         opts.setBackground(rounded(bg(),24));opts.setPadding(dp(22),dp(12),dp(22),dp(18));scroll.addView(opts);
         android.app.Dialog d=new android.app.Dialog(this);
@@ -245,6 +327,10 @@ public class Reader extends Base {
         heading.setTypeface(Typeface.DEFAULT_BOLD);header.addView(heading,new LinearLayout.LayoutParams(0,-1,1));
         TextView done=text("Selesai",14,v->d.dismiss());chip(done,Color.TRANSPARENT);
         header.addView(done,dp(72),dp(48));
+        TextView eta=text(estimate(),14,null);
+        eta.setMaxLines(2);eta.setTextColor(accent());opts.addView(eta,-1,dp(44));
+        action(opts,session.remaining>0?"Timer · "+session.clock()+(session.paused?" · Dijeda":""):"Timer membaca",v->{d.dismiss();ui.post(this::timerMenu);});
+        action(opts,"Mode fokus",v->{d.dismiss();focus();});
         swatches(opts);
         action(opts,"Penanda & catatan",v->{d.dismiss();listMarks();});
         if(isEpub){
@@ -290,12 +376,13 @@ public class Reader extends Base {
     volatile int version;
     boolean foreground,ready,invert,dialog;
     long start,active;
-    Runnable tick=new Runnable(){public void run(){record();if(ready)updateStats();if(foreground)ui.postDelayed(this,2000);}};
+    Runnable tick=new Runnable(){public void run(){record();if(ready)updateStats();checkTimer();if(foreground)ui.postDelayed(this,1000);}};
     void record(){
         long now=SystemClock.elapsedRealtime();
         long ms=Math.max(0,Math.min(now,active+180000)-start);
         start=now;
         if(!foreground||!ready||dialog||ms<=0)return;
+        session.advance(ms);
         long end=System.currentTimeMillis();
         LocalDate day=LocalDate.now();
         long today=Math.min(ms,Math.max(0,end-day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()));
@@ -313,7 +400,7 @@ public class Reader extends Base {
         ed.apply();
     }
     @Override protected void onResume(){super.onResume();foreground=true;active=start=SystemClock.elapsedRealtime();tick.run();}
-    @Override protected void onPause(){saveOffset();record();foreground=false;ui.removeCallbacks(tick);super.onPause();}
+    @Override protected void onPause(){saveOffset();record();finishSample();foreground=false;ui.removeCallbacks(tick);super.onPause();}
     @Override public boolean dispatchTouchEvent(MotionEvent e){
         if(e.getActionMasked()==MotionEvent.ACTION_DOWN){long now=SystemClock.elapsedRealtime();if(now-active>180000)record();active=now;}
         return super.dispatchTouchEvent(e);
@@ -357,6 +444,7 @@ public class Reader extends Base {
         LinearLayout status=bar();panel.addView(status,-1,dp(42));
         stats=text("",12,null);stats.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
         stats.setPadding(dp(6),0,0,0);
+        stats.setOnClickListener(v->timerMenu());stats.setContentDescription("Timer membaca");
         status.addView(stats,new LinearLayout.LayoutParams(0,-1,1));
         TextView link=text(isEpub?"Daftar isi  ›":"Penanda  ›",13,v->{if(isEpub)toc();else listMarks();});
         chip(link,Color.TRANSPARENT);status.addView(link,dp(90),-1);
@@ -396,7 +484,7 @@ public class Reader extends Base {
                 int count=isEpub?ebook.paths.size():pdf.getPageCount();
                 ui.post(()->{
                     if(isDestroyed()||isFinishing())return;
-                    total=count;seek.setMax(count-1);seek.setEnabled(true);
+                    total=count;countWords(file);seek.setMax(count-1);seek.setEnabled(true);
                     int initial=Math.min(count-1,pref.getInt("p"+id,0));
                     if(isEpub)openSection(initial,pref.getFloat("scroll"+id,0));else show(initial);
                 });
@@ -506,6 +594,7 @@ public class Reader extends Base {
         });
     };
     @Override protected void onDestroy(){
+        stopCounting=true;
         if(article!=null){frame.removeView(article);article.destroy();}
         version++;ui.removeCallbacksAndMessages(null);jobs.execute(()->{pages.evictAll();if(pdf!=null)pdf.close();if(ebook!=null)try{ebook.close();}catch(IOException ignored){}});jobs.shutdown();super.onDestroy();
     }
@@ -526,7 +615,7 @@ public class Reader extends Base {
                     return true;
                 }
                 public boolean onSingleTapConfirmed(MotionEvent ev){
-                    if(z!=1||(ev.getX()>=getWidth()*.23&&ev.getX()<=getWidth()*.77)){int v=top.getVisibility()==VISIBLE?GONE:VISIBLE;top.setVisibility(v);bottom.setVisibility(v);}
+                    if(z!=1||(ev.getX()>=getWidth()*.23&&ev.getX()<=getWidth()*.77)){focus();}
                     return true;
                 }
                 public boolean onScroll(MotionEvent a,MotionEvent b,float dx,float dy){

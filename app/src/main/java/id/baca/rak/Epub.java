@@ -39,7 +39,7 @@ final class Epub implements Closeable {
             return out.toByteArray();
         }
     }
-    private Document parse(String path,boolean xml)throws IOException{
+    Document parse(String path,boolean xml)throws IOException{
         return Jsoup.parse(new ByteArrayInputStream(bytes(path,5*1024*1024)),null,"",xml?Parser.xmlParser():Parser.htmlParser());
     }
     Epub(File file)throws IOException{

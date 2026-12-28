@@ -160,11 +160,20 @@ function collection(){
  <div id="results"></div>`
 }
 const week=()=>'<div class="days">'+s.week.map(([d,n,win],i)=>`<div>${['Sen','Sel','Rab','Kam','Jum','Sab','Min'][d]}<div class="center day ${win?'won':''} ${i===6?'today':''}">${win?ic('Check',16):n}</div></div>`).join('')+'</div>'
+function myData(){
+ panel(`<div class="bar"><h2>Data saya</h2>${btn('dismiss()','X','Tutup')}</div>
+ <p style="margin:18px 0">Simpan progres, penanda, catatan, favorit, dan pengaturan ke ZIP lokal.</p>
+ <p class="sub">Arsip tidak dienkripsi. Siapa pun yang memiliki ZIP dapat membacanya. Pilih lokasi pribadi di perangkat.</p>
+ <button class="pill" onclick="dismiss();Baca.transfer(42)">Sertakan buku · ± ${plain(Baca.backupSize())}</button>
+ <button class="pill" onclick="dismiss();Baca.transfer(41)">Cadangkan data saja</button>
+ <p class="sub" style="margin-top:12px">Tanpa salinan buku, impor ulang file asli yang sama untuk menghubungkan progres.</p>
+ <button class="delete" onclick="dismiss();Baca.transfer(43)">Pulihkan dari ZIP</button>`)
+}
 function settings(){
  return `<header><h1>Pengaturan</h1>${mode()}</header><h2>Aktivitas membaca</h2>${target()}${week()}
  <p class="sub" style="margin:16px 0 24px">Capai target setiap hari untuk menjaga streak. Waktu dihitung saat buku terbuka dan dijeda setelah 3 menit tanpa sentuhan.</p>
- <div class="box pref">${[['toggle()',s.dark?'Sun':'Moon','Mode gelap',s.dark?'Aktif':'Nonaktif'],['edit()','Target','Target harian',s.goal+' menit'],["go(\'recent\')",'History','Riwayat baca','Lanjutkan buku sebelumnya'],['help()','BookOpen','Cara membaca','Navigasi dan mode malam']].map(([a,i,t,l],idx)=>`<button class="cell box" onclick="${a}"><span class="circle" style="background:var(--${"cafg"[idx]})">${ic(i)}</span><div class="grow"><h3>${t}</h3><p class="sub">${l}</p></div>${ic('ChevronRight',17)}</button>`).join('')}
- </div><div class="sub center" style="margin-top:24px">Bookshie 1.3 · ${books.length} buku offline · 9 kategori</div>`
+ <div class="box pref">${[['toggle()',s.dark?'Sun':'Moon','Mode gelap',s.dark?'Aktif':'Nonaktif'],['edit()','Target','Target harian',s.goal+' menit'],["go(\'recent\')",'History','Riwayat baca','Lanjutkan buku sebelumnya'],['myData()','LibraryBig','Data saya','Cadangkan atau pulihkan'],['help()','BookOpen','Cara membaca','Navigasi dan mode malam']].map(([a,i,t,l],idx)=>`<button class="cell box" onclick="${a}"><span class="circle" style="background:var(--${"cafbg"[idx]})">${ic(i)}</span><div class="grow"><h3>${t}</h3><p class="sub">${l}</p></div>${ic('ChevronRight',17)}</button>`).join('')}
+ </div><div class="sub center" style="margin-top:24px">Bookshie 1.4.0 · ${books.length} buku offline · 9 kategori</div>`
 }
 function render(){
  clearTimeout(pendingSearch)
@@ -211,7 +220,7 @@ function read(id){dismiss();Baca.read(id,find(id).rawTitle||find(id).t)}
 function help(){
  panel(`<div class="bar"><h2>Cara membaca</h2>${btn('dismiss()','X','Tutup')}</div>
  <p style="margin:20px 0">Geser ke kiri atau kanan untuk pindah halaman. Ketuk bagian tengah untuk menyembunyikan kontrol. Ketuk nomor halaman untuk melompat.</p>
- <p>Ketuk ☆ untuk menandai dan menulis catatan. Tahan ☆ untuk melihat daftar penanda. Ketuk Aa untuk mengganti tema kertas, kecerahan dan pengaturan baca.</p><p style="margin-top:12px">Pada PDF, cubit untuk zoom. Pada EPUB, gulir teks dan ketuk bagian bawah untuk daftar isi. Gunakan + dan − untuk mengatur ukuran huruf. Posisi baca tersimpan otomatis.</p>`)
+ <p>Buka Aa untuk mode fokus, estimasi selesai, dan timer 15, 30, atau 60 menit. Tombol kembali keluar dari fokus. Ketuk progres untuk menjeda timer. Estimasi perlu tiga sesi maju minimal 30 detik per buku.</p><p style="margin-top:12px">Ketuk ☆ untuk menandai dan menulis catatan. Tahan ☆ untuk melihat daftar penanda. Ketuk Aa untuk mengganti tema kertas, kecerahan dan pengaturan baca.</p><p style="margin-top:12px">Pada PDF, cubit untuk zoom. Pada EPUB, gulir teks dan ketuk bagian bawah untuk daftar isi. Gunakan + dan − untuk mengatur ukuran huruf. Posisi baca tersimpan otomatis.</p>`)
 }
 function toggle(){
  s.dark=!s.dark;Baca.theme(s.dark)
