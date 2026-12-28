@@ -13,6 +13,8 @@ Simpan file asli di tempat aman. Menghapus data aplikasi atau mencopot instalasi
 
 ## Pengembangan
 
+Lihat [rancangan pengembangan Bookshie versi 1.4–1.9](docs/rancangan-pengembangan.md) untuk prioritas fitur, desain penyimpanan lokal, dan kriteria pengujian offline.
+
 Gunakan JDK 17 dan Android SDK 35. Buka proyek ini di Android Studio atau atur ANDROID_HOME. Build pertama membutuhkan internet untuk mengambil dependensi.
 
 - Windows — `gradlew.bat :app:assembleDebug`
