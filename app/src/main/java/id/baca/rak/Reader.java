@@ -25,9 +25,15 @@ public class Reader extends Base {
         if(isEpub&&ready)pref.edit().putFloat("scroll"+id,fraction()).apply();
     }
     String unit(){return isEpub?"Bagian ":"Halaman ";}
+    QuoteTools quotes;
+    @Override public void onActionModeStarted(ActionMode mode){
+        super.onActionModeStarted(mode);
+        if(quotes!=null&&article.hasFocus())quotes.addSelectionAction(mode);
+    }
     void initArticle(){
         article=new WebView(this);
-        article.getSettings().setJavaScriptEnabled(false);
+        quotes=new QuoteTools(this);
+        article.getSettings().setJavaScriptEnabled(true);
         article.getSettings().setAllowFileAccess(false);
         article.getSettings().setAllowContentAccess(false);
         article.getSettings().setBlockNetworkLoads(true);
@@ -44,6 +50,7 @@ public class Reader extends Base {
                         v.scrollTo(0,Math.round(range()*restore));v.setAlpha(1);
                         hint.setVisibility(View.GONE);
                         ready=true;active=start=SystemClock.elapsedRealtime();
+                        quotes.loaded();
                         pref.edit().putInt("p"+id,page).putFloat("scroll"+id,restore).putLong("last"+id,System.currentTimeMillis()).apply();
                         updateStats();
                     }
@@ -82,7 +89,11 @@ public class Reader extends Base {
             View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         else bars(dark);
     }
-    @Override public void onBackPressed(){if(focused)focus();else finish();}
+    @Override public void onBackPressed(){
+        if(focused)focus();
+        else if(quotes!=null&&quotes.returnToResults!=null)quotes.returnToResults.run();
+        else finish();
+    }
     void countWords(File file){
         if(!isEpub||pref.contains("words"+id)){
             if(isEpub)try{
@@ -175,7 +186,7 @@ public class Reader extends Base {
         jobs.execute(()->{
             if(token!=version)return;
             try{
-                String html="<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><style>"+css+"</style></head><body>"+ebook.chapter(index)+"</body></html>";
+                String html="<!doctype html><html><head><meta charset=utf-8><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'\"><meta name=viewport content='width=device-width, initial-scale=1'><style>"+css+"</style></head><body>"+ebook.chapter(index)+"</body></html>";
                 ui.post(()->{if(token==version)article.loadDataWithBaseURL("https://reader.invalid/"+token+"/",html,"text/html","UTF-8",null);});
             }catch(Exception|OutOfMemoryError ex){
                 ui.post(()->{if(token==version)hint.setText("Bagian ini gagal dibuka. Pilih bagian lain lewat daftar isi.");});
@@ -336,6 +347,8 @@ public class Reader extends Base {
         swatches(opts);
         action(opts,"Penanda & catatan",v->{d.dismiss();listMarks();});
         if(isEpub){
+            action(opts,"Cari dalam EPUB",v->{d.dismiss();ui.post(quotes::search);});
+            action(opts,"Kutipan saya",v->{d.dismiss();ui.post(quotes::list);});
             action(opts,"Daftar isi",v->{d.dismiss();toc();});
             slider(opts,"Ukuran huruf","size",14,36,19);
             slider(opts,"Jarak baris","leading",12,24,17);
@@ -605,6 +618,7 @@ public class Reader extends Base {
         });
     };
     @Override protected void onDestroy(){
+        if(quotes!=null)quotes.cancel();
         stopCounting=true;
         if(article!=null){frame.removeView(article);article.destroy();}
         version++;ui.removeCallbacksAndMessages(null);jobs.execute(()->{pages.evictAll();if(pdf!=null)pdf.close();if(ebook!=null)try{ebook.close();}catch(IOException ignored){}});jobs.shutdown();super.onDestroy();

@@ -56,6 +56,23 @@ const {pathToFileURL} = require('node:url')
   assert.equal(await p.evaluate(()=>books.length),0)
   assert.match(await p.innerText('.hero'),/Tambah buku/)
   assert.deepEqual(errors,[])
-  console.log('Library UI OK')
+  const page=await browser.newPage({offline:true})
+  await page.setContent('<body><p>Awal <b>teks</b> pilihan. Awal teks pilihan.</p></body>')
+  await page.addScriptTag({path:path.resolve(__dirname,'../app/src/main/assets/reader.js')})
+  const results=await page.evaluate(()=>{
+   const p=document.querySelector('p'),initial=p.textContent
+   getSelection().setBaseAndExtent(p.querySelector('b').firstChild,0,p.lastChild,8)
+   const q=bookshie.selection()
+   q.color=2
+   bookshie.draw([q],null)
+   p.style.fontSize='28px'
+   const first=Array.from(document.querySelectorAll('mark'),m=>m.textContent).join('')
+   const found=bookshie.draw([q],{start:24,text:'teks'})
+   const gone=bookshie.draw([],{start:0,text:'missing'})
+   bookshie.draw([],null)
+   return [q.start,q.text,first,found,gone,p.textContent===initial,document.querySelectorAll('mark').length]
+  })
+  assert.deepEqual(results,[5,'teks pilihan','teks pilihan',true,false,true,0])
+  console.log('Library UI and EPUB highlights OK')
  } finally {await browser.close()}
 })()

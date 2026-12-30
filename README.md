@@ -11,6 +11,12 @@ Pembaca PDF dan EPUB offline untuk Android 8.0 atau lebih baru. Rak awal kosong.
 
 Simpan file asli di tempat aman. Menghapus data aplikasi atau mencopot instalasi dapat menghapus salinan, progres, dan catatan lokal.
 
+## Fitur 1.4.1
+
+- **Sorotan EPUB** — tekan lama teks dan pilih **Sorot** pada menu pemilihan. Pilih salah satu dari lima warna, tulis catatan opsional, lalu simpan. Batas tiap kutipan 2.000 karakter.
+- **Kutipan saya** — buka **Aa → Kutipan saya** untuk membaca kutipan dari buku yang aktif, kembali ke sumber, mengganti warna atau catatan, dan menghapus dengan pilihan urungkan. Posisi menggunakan bab, rentang teks, dan konteks sekitar. Kutipan ikut dalam kedua jenis cadangan.
+- **Pencarian isi** — pilih **Aa → Cari dalam EPUB**. Cari di bab aktif atau seluruh buku dan ketuk cuplikan untuk menuju teks. Pencarian lokal menampilkan hingga 100 kecocokan pertama. PDF dan tulisan dalam gambar belum mendukung pencarian isi dan sorotan.
+
 ## Fitur 1.4.0
 
 - **Mode fokus** — ketuk tengah halaman atau pilih **Aa → Mode fokus**. Ketuk tengah lagi atau tekan Kembali sekali untuk menampilkan kontrol.

@@ -140,6 +140,12 @@ final class LibraryBackup implements AutoCloseable {
         if(key.matches("furthest[a-f0-9]{16}")){
             double f=data.getDouble(key);require(f>=0&&f<=Float.MAX_VALUE);return (float)f;
         }
+        if(key.matches("quotes[a-f0-9]{16}")){
+            JSONArray quotes=new JSONArray(data.getString(key));
+            for(int i=0;i<quotes.length();i++)require(QuoteTools.valid(quotes.getJSONObject(i)));
+            notes+=quotes.length();
+            return quotes.toString();
+        }
         if(key.matches("marks[a-f0-9]{16}")){
             JSONObject marks=new JSONObject(data.getString(key));
             for(Iterator<String> it=marks.keys();it.hasNext();){

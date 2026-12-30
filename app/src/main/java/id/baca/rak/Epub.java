@@ -95,7 +95,7 @@ final class Epub implements Closeable {
         return "";
     }
     byte[] coverBytes() throws IOException{return cover!=null&&media.containsKey(cover)?bytes(cover,12*1024*1024):null;}
-    String chapter(int index)throws IOException{
+    private Document cleaned(int index)throws IOException{
         String path=paths.get(index);
         Document d=parse(path,false);
         d.select("script,style,iframe,object,embed,form,link,base,video,audio").remove();
@@ -105,6 +105,22 @@ final class Epub implements Closeable {
         }
         Safelist safe=new Safelist().addTags("p","div","article","section","br","hr","h1","h2","h3","h4","h5","h6","i","em","b","strong","u","s","sub","sup","ol","ul","li","blockquote","pre","code","figure","figcaption","table","thead","tbody","tr","td","th","img","ruby","rt","span","small","cite").addAttributes("img","src","alt");
         Document clean=new Cleaner(safe).clean(d);
+        clean.outputSettings().prettyPrint(false);
+        for(Element block:clean.select("p,div,li,br,h1,h2,h3,h4,h5,h6,td,th,section,blockquote"))
+            block.after(new TextNode(" "));
+        return clean;
+    }
+    String searchable(int index)throws IOException{
+        StringBuilder text=new StringBuilder();
+        cleaned(index).body().traverse(new org.jsoup.select.NodeVisitor(){
+            public void head(Node node,int depth){
+                if(node instanceof TextNode)text.append(((TextNode)node).getWholeText());
+            }
+        });
+        return text.toString();
+    }
+    String chapter(int index)throws IOException{
+        Document clean=cleaned(index);
         int budget=12*1024*1024;
         for(Element img:clean.select("img")){
             String src=img.attr("src");img.removeAttr("src");

@@ -81,15 +81,21 @@ public final class OfflineChecks extends Instrumentation {
         p.change(id,"Contoh","Anonim",2);
         prefs.edit().putInt("p"+id,1).putFloat("scroll"+other,.4f).putBoolean("fav"+id,true)
             .putLong("readms"+id,90000L).putString("marks"+id,"{\"1\":{\"note\":\"Tes\"}}").putInt("goal",25).commit();
+        String quotes="[{\"chapter\":0,\"start\":5,\"text\":\"dua tiga\",\"color\":2,\"note\":\"Uji\"}]";
+        prefs.edit().putString("quotes"+other,quotes).commit();
+        try(Epub book=new Epub(p.file(other))){
+            java.util.regex.Matcher hit=QuoteTools.pattern("DUA   tiga").matcher(book.searchable(0));
+            check(hit.find()&&hit.start()==5,"search text and offsets");
+        }
         ByteArrayOutputStream full=new ByteArrayOutputStream(),data=new ByteArrayOutputStream();
         try(LibraryBackup b=new LibraryBackup(p)){b.write(full,true);b.write(data,false);}
         check(p.remove(id)&&p.remove(other),"remove");
         prefs.edit().clear().commit();
         try(LibraryBackup b=new LibraryBackup(p)){
             b.preview(new ByteArrayInputStream(data.toByteArray()));
-            check(b.missing==2&&b.notes==1,"preview data");b.merge();
+            check(b.missing==2&&b.notes==2,"preview data");b.merge();
         }
-        check(p.all().length()==0,"pending");
+        check(p.all().length()==0&&prefs.getString("quotes"+other,"").contains("dua tiga"),"pending and quotes");
         p.importStream(new ByteArrayInputStream(pdf),"New");
         check(p.lookup(id).getString("t").equals("Contoh")&&prefs.getInt("p"+id,0)==1,"relink");
         p.remove(id);p.remove(other);prefs.edit().clear().commit();
@@ -123,6 +129,14 @@ public final class OfflineChecks extends Instrumentation {
                 runOnMainSync(()->ready[0]=reader.ready&&(!reader.isEpub||reader.words!=null));
             }
             check(ready[0],"reader ready "+key.equals(other));
+            if(reader.isEpub){
+                java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+                String[] selected={null};
+                runOnMainSync(()->reader.article.evaluateJavascript(
+                    "Array.from(document.querySelectorAll('mark'),m=>m.textContent).join('')",
+                    value->{selected[0]=value;latch.countDown();}));
+                check(latch.await(5,java.util.concurrent.TimeUnit.SECONDS)&&"\"dua tiga\"".equals(selected[0]),"restored highlight "+selected[0]);
+            }
             boolean[] ok={false};
             runOnMainSync(()->{
                 reader.focus();

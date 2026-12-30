@@ -214,6 +214,7 @@ public class MainActivity extends Base {
         @JavascriptInterface public String state(){
             LocalDate now=LocalDate.now();
             JSONObject obj=new JSONObject(pref.getAll());
+            for(String key:pref.getAll().keySet())if(key.startsWith("quotes")||key.startsWith("words"))obj.remove(key);
             for(String key:pref.getAll().keySet())if(key.startsWith("marks")){
                 try{obj.put(key,new JSONObject(pref.getString(key,"{}")).length());}
                 catch(JSONException ignored){obj.remove(key);}

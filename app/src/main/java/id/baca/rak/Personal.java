@@ -143,7 +143,7 @@ final class Personal {
         new File(dir,id+".jpg").delete();
         library.edit().remove(id).apply();
         SharedPreferences.Editor e=app.getSharedPreferences("rak",0).edit();
-        for(String k:new String[]{"last","p","fav","scroll","marks","readms","pace","words","fit","timer","paused","furthest"})e.remove(k+id);
+        for(String k:new String[]{"last","p","fav","scroll","marks","readms","pace","words","fit","timer","paused","furthest","quotes"})e.remove(k+id);
         e.apply();
         return true;
     }
