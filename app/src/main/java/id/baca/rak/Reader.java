@@ -26,9 +26,10 @@ public class Reader extends Base {
     }
     String unit(){return isEpub?"Bagian ":"Halaman ";}
     QuoteTools quotes;
+    PdfLayer layer;
     @Override public void onActionModeStarted(ActionMode mode){
         super.onActionModeStarted(mode);
-        if(quotes!=null&&article.hasFocus())quotes.addSelectionAction(mode);
+        if(article!=null&&quotes!=null&&article.hasFocus())quotes.addSelectionAction(mode);
     }
     void initArticle(){
         article=new WebView(this);
@@ -346,9 +347,9 @@ public class Reader extends Base {
         action(opts,"Mode fokus",v->{d.dismiss();focus();});
         swatches(opts);
         action(opts,"Penanda & catatan",v->{d.dismiss();listMarks();});
+        action(opts,isEpub?"Cari dalam EPUB":"Cari dalam PDF",v->{d.dismiss();ui.post(quotes::search);});
+        action(opts,"Kutipan saya",v->{d.dismiss();ui.post(quotes::list);});
         if(isEpub){
-            action(opts,"Cari dalam EPUB",v->{d.dismiss();ui.post(quotes::search);});
-            action(opts,"Kutipan saya",v->{d.dismiss();ui.post(quotes::list);});
             action(opts,"Daftar isi",v->{d.dismiss();toc();});
             slider(opts,"Ukuran huruf","size",14,36,19);
             slider(opts,"Jarak baris","leading",12,24,17);
@@ -474,6 +475,10 @@ public class Reader extends Base {
         chip(link,Color.TRANSPARENT);status.addView(link,dp(90),-1);
         frame.setKeepScreenOn(pref.getBoolean("awake",false));
         if(isEpub)initArticle();
+        else{
+            com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(getApplicationContext());
+            quotes=new QuoteTools(this);layer=new PdfLayer(this);
+        }
         seek=new SeekBar(this);seek.setEnabled(false);tint(seek);
         panel.addView(seek,-1,dp(32));
         LinearLayout btns=bar();panel.addView(btns,-1,dp(48));
@@ -567,6 +572,7 @@ public class Reader extends Base {
         if(index<0||index>=total)return;
         if(isEpub){openSection(index,0);return;}
         if(ready&&page==index)return;
+        layer.reset();
         int direction=index>=page?1:-1;
         record();ready=false;int ticket=++version;page=index;
         seek.setProgress(page);position.setText("Hal. "+(page+1)+" / "+total+"  ▾");
@@ -601,6 +607,7 @@ public class Reader extends Base {
         pref.edit().putInt("p"+id,page).putLong("last"+id,System.currentTimeMillis()).apply();
         updateStats();
         if(pref.getBoolean("fit"+id,false))sheet.fitWidth();
+        quotes.loaded();
         for(int key:pages.snapshot().keySet())if(Math.abs(key-page)>1)pages.remove(key);
         preload(page+direction,ticket);
         ui.postDelayed(()->preload(page-direction,ticket),220);
@@ -619,12 +626,13 @@ public class Reader extends Base {
     };
     @Override protected void onDestroy(){
         if(quotes!=null)quotes.cancel();
+        if(layer!=null)layer.close();
         stopCounting=true;
         if(article!=null){frame.removeView(article);article.destroy();}
         version++;ui.removeCallbacksAndMessages(null);jobs.execute(()->{pages.evictAll();if(pdf!=null)pdf.close();if(ebook!=null)try{ebook.close();}catch(IOException ignored){}});jobs.shutdown();super.onDestroy();
     }
     class Sheet extends View {
-        Bitmap img;float z=1,x,y;boolean pinch,sharp;
+        Bitmap img;float z=1,x,y;boolean pinch,sharp,hitMark;
         final RectF dest=new RectF();
         Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG);
         GestureDetector gesture;
@@ -634,12 +642,16 @@ public class Reader extends Base {
             gesture=new GestureDetector(Reader.this,new GestureDetector.SimpleOnGestureListener(){
                 public boolean onDown(MotionEvent ev){return true;}
                 public boolean onDoubleTap(MotionEvent ev){if(z==1&&(ev.getX()<getWidth()*.23||ev.getX()>getWidth()*.77))return true;zoom(z>1?1/z:2);return true;}
+                public void onLongPress(MotionEvent ev){layer.begin(ev.getX(),ev.getY());}
                 public boolean onSingleTapUp(MotionEvent ev){
+                    hitMark=layer.tap(ev.getX(),ev.getY());
+                    if(hitMark)return true;
                     if(z==1&&ev.getX()<getWidth()*.23)show(page-1);
                     else if(z==1&&ev.getX()>getWidth()*.77)show(page+1);
                     return true;
                 }
                 public boolean onSingleTapConfirmed(MotionEvent ev){
+                    if(hitMark)return true;
                     if(z!=1||(ev.getX()>=getWidth()*.23&&ev.getX()<=getWidth()*.77)){focus();}
                     return true;
                 }
@@ -673,7 +685,8 @@ public class Reader extends Base {
         }
         void zoom(float r){z=Math.max(1,Math.min(6,z*r));invalidate();ui.removeCallbacks(sharpen);if(z>1.15f&&!sharp)ui.postDelayed(sharpen,120);}
         @Override public boolean onTouchEvent(MotionEvent ev){
-            if(ev.getActionMasked()==0)pinch=false;
+            if(layer.touch(ev))return true;
+            if(ev.getActionMasked()==0){pinch=false;hitMark=false;}
             if(ev.getPointerCount()>1)pinch=true;
             scale.onTouchEvent(ev);gesture.onTouchEvent(ev);return true;
         }
@@ -685,6 +698,7 @@ public class Reader extends Base {
             x=limit(x,(w-getWidth())/2);y=limit(y,(h-getHeight())/2);
             float l=(getWidth()-w)/2+x,t=(getHeight()-h)/2+y;
             dest.set(l,t,l+w,t+h);c.drawBitmap(img,null,dest,paint);
+            if(ready&&layer!=null)layer.paint(c,dest);
         }
     }
 }

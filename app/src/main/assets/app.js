@@ -173,7 +173,7 @@ function settings(){
  return `<header><h1>Pengaturan</h1>${mode()}</header><h2>Aktivitas membaca</h2>${target()}${week()}
  <p class="sub" style="margin:16px 0 24px">Capai target setiap hari untuk menjaga streak. Waktu dihitung saat buku terbuka dan dijeda setelah 3 menit tanpa sentuhan.</p>
  <div class="box pref">${[['toggle()',s.dark?'Sun':'Moon','Mode gelap',s.dark?'Aktif':'Nonaktif'],['edit()','Target','Target harian',s.goal+' menit'],["go(\'recent\')",'History','Riwayat baca','Lanjutkan buku sebelumnya'],['myData()','LibraryBig','Data saya','Cadangkan atau pulihkan'],['help()','BookOpen','Cara membaca','Navigasi dan mode malam']].map(([a,i,t,l],idx)=>`<button class="cell box" onclick="${a}"><span class="circle" style="background:var(--${"cafbg"[idx]})">${ic(i)}</span><div class="grow"><h3>${t}</h3><p class="sub">${l}</p></div>${ic('ChevronRight',17)}</button>`).join('')}
- </div><div class="sub center" style="margin-top:24px">Bookshie 1.4.1 · ${books.length} buku offline · 9 kategori</div>`
+ </div><div class="sub center" style="margin-top:24px">Bookshie 1.4.2 · ${books.length} buku offline · 9 kategori</div>`
 }
 function render(){
  clearTimeout(pendingSearch)
@@ -220,7 +220,7 @@ function read(id){dismiss();Baca.read(id,find(id).rawTitle||find(id).t)}
 function help(){
  panel(`<div class="bar"><h2>Cara membaca</h2>${btn('dismiss()','X','Tutup')}</div>
  <p style="margin:20px 0">Geser ke kiri atau kanan untuk pindah halaman. Ketuk bagian tengah untuk menyembunyikan kontrol. Ketuk nomor halaman untuk melompat.</p>
- <p>Buka Aa untuk mode fokus, estimasi selesai, dan timer 15, 30, atau 60 menit. Tombol kembali keluar dari fokus. Ketuk progres untuk menjeda timer. Estimasi perlu tiga sesi maju minimal 30 detik per buku.</p><p style="margin-top:12px">Ketuk ☆ untuk menandai dan menulis catatan. Tahan ☆ untuk melihat daftar penanda. Ketuk Aa untuk mengganti tema kertas, kecerahan dan pengaturan baca.</p><p style="margin-top:12px">Tekan lama teks EPUB dan pilih Sorot untuk menyimpan kutipan. Buka Aa → Kutipan saya untuk kembali ke sumber, mengubah warna dan catatan, atau menghapus kutipan. Gunakan Aa → Cari dalam EPUB untuk pencarian isi.</p><p>Pada PDF, cubit untuk zoom. Pada EPUB, gulir teks dan ketuk bagian bawah untuk daftar isi. Gunakan + dan − untuk mengatur ukuran huruf. Posisi baca tersimpan otomatis.</p>`)
+ <p>Buka Aa untuk mode fokus, estimasi selesai, dan timer 15, 30, atau 60 menit. Tombol kembali keluar dari fokus. Ketuk progres untuk menjeda timer. Estimasi perlu tiga sesi maju minimal 30 detik per buku.</p><p style="margin-top:12px">Ketuk ☆ untuk menandai dan menulis catatan. Tahan ☆ untuk melihat daftar penanda. Ketuk Aa untuk mengganti tema kertas, kecerahan dan pengaturan baca.</p><p style="margin-top:12px">Tekan lama teks EPUB dan pilih Sorot untuk menyimpan kutipan. Pada PDF, tekan lama kata, geser hingga akhir kutipan lalu lepaskan. Ketuk sorotan untuk mengeditnya. Buka Aa → Kutipan saya untuk kembali ke sumber, mengubah warna dan catatan, atau menghapus kutipan. Gunakan Aa → Cari dalam PDF atau EPUB untuk mencari isi buku. Ketuk hasil lalu tekan Kembali untuk melihat daftar lagi. Halaman gambar tanpa teks hanya mendukung penanda.</p><p>Pada PDF, cubit untuk zoom. Pada EPUB, gulir teks dan ketuk bagian bawah untuk daftar isi. Gunakan + dan − untuk mengatur ukuran huruf. Posisi baca tersimpan otomatis.</p>`)
 }
 function toggle(){
  s.dark=!s.dark;Baca.theme(s.dark)

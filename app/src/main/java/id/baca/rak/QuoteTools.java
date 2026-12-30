@@ -23,6 +23,7 @@ final class QuoteTools {
 
     QuoteTools(Reader reader){
         r=reader;key="quotes"+r.id;
+        if(!r.isEpub){script="";return;}
         try(BufferedReader input=new BufferedReader(new InputStreamReader(r.getAssets().open("reader.js"),"UTF-8"))){
             StringBuilder out=new StringBuilder();String line;
             while((line=input.readLine())!=null)out.append(line).append('\n');
@@ -31,7 +32,12 @@ final class QuoteTools {
     }
     void toast(String s){Toast.makeText(r,s,Toast.LENGTH_LONG).show();}
     static boolean valid(JSONObject q)throws JSONException{
-        return q.getInt("chapter")>=0&&q.getInt("chapter")<5000&&q.getInt("start")>=0
+        if(q.has("rects")){
+            JSONArray a=q.getJSONArray("rects");
+            if(a.length()==0||a.length()>2000)return false;
+            for(int i=0;i<a.length();i++)if(PdfWords.rect(a.getJSONArray(i))==null)return false;
+        }
+        return q.getInt("chapter")>=0&&q.getInt("chapter")<1000000&&q.getInt("start")>=0
             &&q.getInt("color")>=0&&q.getInt("color")<5&&q.get("text") instanceof String
             &&q.getString("text").length()<=2000&&!q.getString("text").trim().isEmpty()
             &&q.optString("note").length()<=1000&&q.optString("prefix").length()<=30
@@ -43,11 +49,13 @@ final class QuoteTools {
     void loaded(){
         JSONObject jump=targetChapter==r.page?target:null;
         target=null;
+        if(!r.isEpub){draw(jump);return;}
         int token=r.version;
         r.article.evaluateJavascript(script,x->{if(token==r.version&&r.ready&&!r.isDestroyed())draw(jump);});
     }
     void draw(JSONObject jump){
         if(!r.ready||r.isDestroyed())return;
+        if(!r.isEpub){r.layer.renderMarks(jump);return;}
         JSONArray list=all(),chapter=new JSONArray();
         for(int i=0;i<list.length();i++){
             JSONObject q=list.optJSONObject(i);
@@ -60,9 +68,9 @@ final class QuoteTools {
     }
     void go(JSONObject q){
         int chapter=q.optInt("chapter");
-        if(chapter<0||chapter>=r.total){toast("Bab tidak ditemukan.");return;}
+        if(chapter<0||chapter>=r.total){toast("Lokasi tidak ditemukan.");return;}
         if(chapter==r.page&&r.ready)draw(q);
-        else{target=q;targetChapter=chapter;r.openSection(chapter,0);}
+        else{target=q;targetChapter=chapter;r.show(chapter);}
     }
     void addSelectionAction(ActionMode mode){
         mode.getMenu().add(Menu.NONE,0x5348,0,"Sorot").setOnMenuItemClickListener(item->{
@@ -134,14 +142,14 @@ final class QuoteTools {
         for(int i=0;i<lines.length;i++){
             JSONObject q=entries.optJSONObject(i);
             String note=q.optString("note"),text=q.optString("text");
-            lines[i]="Bab "+(q.optInt("chapter")+1)+" · "+colors[q.optInt("color")]+"\n"
+            lines[i]=r.unit()+(q.optInt("chapter")+1)+" · "+colors[q.optInt("color")]+"\n"
                 +text.substring(0,Math.min(140,text.length()))+(note.isEmpty()?"":"\n✎ "+note);
         }
         AlertDialog.Builder dialog=r.alert().setTitle("Kutipan saya · "+lines.length).setNegativeButton("Tutup",null);
-        if(lines.length==0)dialog.setMessage("Tekan lama teks di EPUB, pilih Sorot, lalu pilih warna dan simpan.");
+        if(lines.length==0)dialog.setMessage(r.isEpub?"Tekan lama teks di EPUB, pilih Sorot, lalu pilih warna dan simpan.":"Tekan lama kata di PDF, geser hingga akhir kutipan, lalu lepaskan untuk memilih warna. Halaman hasil pindai tanpa teks hanya mendukung penanda.");
         else dialog.setItems(lines,(d,i)->r.ui.post(()->{
             JSONObject q=entries.optJSONObject(i);
-            r.present(r.alert().setTitle("Bab "+(q.optInt("chapter")+1)).setMessage(q.optString("text")+"\n\n"+q.optString("note"))
+            r.present(r.alert().setTitle(r.unit()+(q.optInt("chapter")+1)).setMessage(q.optString("text")+"\n\n"+q.optString("note"))
                 .setPositiveButton("Buka",(x,y)->go(q)).setNeutralButton("Edit",(x,y)->r.ui.post(()->edit(entries,i,q)))
                 .setNegativeButton("Kembali",(x,y)->r.ui.post(this::list)));
         }));
@@ -152,9 +160,9 @@ final class QuoteTools {
         returnToResults=null;
         EditText field=r.input();field.setSingleLine();field.setHint("Kata atau kalimat");field.setText(query);
         field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(160)});
-        CheckBox only=new CheckBox(field.getContext());only.setText("Hanya bab ini");only.setChecked(chapterOnly);
+        CheckBox only=new CheckBox(field.getContext());only.setText(r.isEpub?"Hanya bab ini":"Hanya halaman ini");only.setChecked(chapterOnly);
         LinearLayout box=new LinearLayout(r);box.setOrientation(LinearLayout.VERTICAL);box.addView(field);box.addView(only);
-        r.present(r.alert().setTitle("Cari dalam EPUB").setView(box).setNegativeButton("Batal",null)
+        r.present(r.alert().setTitle(r.isEpub?"Cari dalam EPUB":"Cari dalam PDF").setView(box).setNegativeButton("Batal",null)
             .setPositiveButton("Cari",(d,w)->{
                 query=field.getText().toString().trim();chapterOnly=only.isChecked();
                 if(!query.isEmpty())r.ui.post(this::runSearch);
@@ -185,24 +193,40 @@ final class QuoteTools {
             ArrayList<JSONObject> results=new ArrayList<>();
             ArrayList<String> lines=new ArrayList<>();
             String error=null;
-            try(Epub book=new Epub(file)){
-                for(int i=one?chapter:0;i<(one?chapter+1:book.paths.size())&&lines.size()<100;i++){
+            int readable=0,skipped=0;
+            try(Epub book=r.isEpub?new Epub(file):null;
+                com.tom_roush.pdfbox.pdmodel.PDDocument pdf=r.isEpub?null:PdfWords.open(file,r.getCacheDir())){
+                int count=r.isEpub?book.paths.size():pdf.getNumberOfPages();
+                for(int i=one?chapter:0;i<(one?chapter+1:count)&&lines.size()<100;i++){
                     if(token!=generation)return;
-                    String text=book.searchable(i);
-                    Matcher m=term.matcher(text);
-                    while(lines.size()<100&&m.find()){
-                        if(token!=generation)return;
-                        results.add(new JSONObject().put("chapter",i).put("start",m.start()).put("text",m.group()));
-                        lines.add("Bab "+(i+1)+" · "+text.substring(Math.max(0,m.start()-36),Math.min(text.length(),m.end()+48)).replaceAll("\\s+"," "));
+                    if(!one&&i%8==0){
+                        String status=r.unit()+(i+1)+" / "+count+"   ·   "+lines.size()+" hasil";
+                        r.ui.post(()->{if(token==generation&&progress.isShowing())progress.setMessage(status);});
                     }
+                    try{
+                        PdfWords words=r.isEpub?null:new PdfWords(pdf,i);
+                        String text=r.isEpub?book.searchable(i):words.text;
+                        if(!text.trim().isEmpty())readable++;
+                        Matcher m=term.matcher(text);
+                        while(lines.size()<100&&m.find()){
+                            if(token!=generation)return;
+                            if(m.end()-m.start()>2000)continue;
+                            results.add(r.isEpub?new JSONObject().put("chapter",i).put("start",m.start()).put("text",m.group())
+                                :words.quote(i,m.start(),m.end()));
+                            lines.add(r.unit()+(i+1)+" · "+text.substring(Math.max(0,m.start()-36),Math.min(text.length(),m.end()+48)).replaceAll("\\s+"," "));
+                        }
+                    }catch(IOException|RuntimeException pageFailure){skipped++;}
                 }
-            }catch(Exception|OutOfMemoryError e){error="Pencarian terhenti. Coba cari di satu bab.";}
+                if(readable==0&&!r.isEpub)error=skipped>0?"Teks PDF tidak dapat dibaca di bagian ini.":"Tidak ada lapisan teks yang terbaca. Gambar atau hasil pindai memerlukan OCR. Gunakan penanda halaman.";
+            }catch(SecurityException denied){error="PDF ini membatasi akses teks.";}
+            catch(Exception|LinkageError|OutOfMemoryError e){error="Pencarian terhenti. Coba batasi ke bagian yang sedang dibaca.";}
+            int misses=skipped;
             String failure=error;
             Runnable showResults=new Runnable(){
               @Override public void run(){
                 if(token!=generation||r.isDestroyed()||r.isFinishing())return;
                 returnToResults=null;
-                AlertDialog.Builder b=r.alert().setTitle(lines.size()==100?"100 hasil pertama":"Hasil pencarian · "+lines.size())
+                AlertDialog.Builder b=r.alert().setTitle((lines.size()==100?"100 hasil pertama":"Hasil pencarian · "+lines.size())+(misses>0?" · "+misses+" dilewati":""))
                     .setNegativeButton("Tutup",null).setNeutralButton("Cari lagi",(d,w)->r.ui.post(QuoteTools.this::search));
                 if(failure!=null)b.setMessage(failure);
                 else if(lines.isEmpty())b.setMessage("Tidak ada teks yang cocok. Teks di dalam gambar tidak dapat dicari.");

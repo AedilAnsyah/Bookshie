@@ -50,7 +50,10 @@ public final class OfflineChecks extends Instrumentation {
         try{
             for(int i=1;i<=3;i++){
                 PdfDocument.Page p=pdf.startPage(new PdfDocument.PageInfo.Builder(300,500,i).create());
-                p.getCanvas().drawText("Test "+i,10,30,new android.graphics.Paint());
+                android.graphics.Paint ink=new android.graphics.Paint();
+                ink.setTextSize(20);
+                if(i==3)p.getCanvas().drawRect(0,0,100,200,ink);
+                else p.getCanvas().drawText("Test "+i,48,126,ink);
                 pdf.finishPage(p);
             }
             pdf.writeTo(out);
@@ -83,6 +86,24 @@ public final class OfflineChecks extends Instrumentation {
             .putLong("readms"+id,90000L).putString("marks"+id,"{\"1\":{\"note\":\"Tes\"}}").putInt("goal",25).commit();
         String quotes="[{\"chapter\":0,\"start\":5,\"text\":\"dua tiga\",\"color\":2,\"note\":\"Uji\"}]";
         prefs.edit().putString("quotes"+other,quotes).commit();
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context);
+        String pdfQuotes;
+        try(com.tom_roush.pdfbox.pdmodel.PDDocument doc=PdfWords.open(p.file(id),context.getCacheDir())){
+            PdfWords words=new PdfWords(doc,1);
+            java.util.regex.Matcher hit=QuoteTools.pattern("TEST   2").matcher(words.text);
+            check(hit.find(),"PDF phrase: "+words.text);
+            int anchor=words.nearest(.19f,.235f,300,500,10);
+            check(anchor>=0,"PDF hit testing");
+            int[] span=words.words(anchor,anchor);
+            check(words.text.substring(span[0],span[1]).equals("Test"),"PDF word");
+            org.json.JSONObject q=words.quote(1,hit.start(),hit.end()).put("color",3).put("note","Uji");
+            check(QuoteTools.valid(q),"PDF quote validation");
+            android.graphics.RectF box=PdfWords.rect(q.getJSONArray("rects").getJSONArray(0));
+            check(box!=null&&Math.abs(box.left-.16f)<.025&&box.top<.252&&box.bottom>.246,"PDF bounds "+box);
+            check(new PdfWords(doc,2).text.isEmpty(),"image-only page");
+            pdfQuotes=new org.json.JSONArray().put(q).toString();
+            prefs.edit().putString("quotes"+id,pdfQuotes).commit();
+        }
         try(Epub book=new Epub(p.file(other))){
             java.util.regex.Matcher hit=QuoteTools.pattern("DUA   tiga").matcher(book.searchable(0));
             check(hit.find()&&hit.start()==5,"search text and offsets");
@@ -93,7 +114,7 @@ public final class OfflineChecks extends Instrumentation {
         prefs.edit().clear().commit();
         try(LibraryBackup b=new LibraryBackup(p)){
             b.preview(new ByteArrayInputStream(data.toByteArray()));
-            check(b.missing==2&&b.notes==2,"preview data");b.merge();
+            check(b.missing==2&&b.notes==3,"preview data");b.merge();
         }
         check(p.all().length()==0&&prefs.getString("quotes"+other,"").contains("dua tiga"),"pending and quotes");
         p.importStream(new ByteArrayInputStream(pdf),"New");
@@ -103,6 +124,7 @@ public final class OfflineChecks extends Instrumentation {
             b.preview(new ByteArrayInputStream(full.toByteArray()));
             check(b.missing==0&&b.conflicts==0,"full");b.merge();
         }
+        check(prefs.getString("quotes"+id,"").equals(pdfQuotes),"PDF quote restore");
         check(p.all().length()==2&&prefs.getLong("readms"+id,0)==90000&&prefs.getFloat("scroll"+other,0)==.4f
             &&prefs.getBoolean("fav"+id,false)&&prefs.getInt("goal",0)==25&&prefs.getString("marks"+id,"").contains("Tes"),"restore");
         prefs.edit().putInt("goal",45).commit();
@@ -129,6 +151,15 @@ public final class OfflineChecks extends Instrumentation {
                 runOnMainSync(()->ready[0]=reader.ready&&(!reader.isEpub||reader.words!=null));
             }
             check(ready[0],"reader ready "+key.equals(other));
+            if(!reader.isEpub){
+                boolean[] visible={false};
+                runOnMainSync(()->{
+                    reader.sheet.zoom(2);
+                    reader.quotes.go(reader.quotes.all().optJSONObject(0));
+                    visible[0]=reader.layer.saved.size()==1&&reader.layer.match!=null&&reader.sheet.z==2;
+                });
+                check(visible[0],"PDF overlay after zoom");
+            }
             if(reader.isEpub){
                 java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
                 String[] selected={null};

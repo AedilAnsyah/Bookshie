@@ -11,11 +11,21 @@ Pembaca PDF dan EPUB offline untuk Android 8.0 atau lebih baru. Rak awal kosong.
 
 Simpan file asli di tempat aman. Menghapus data aplikasi atau mencopot instalasi dapat menghapus salinan, progres, dan catatan lokal.
 
+## Fitur 1.4.2
+
+- **Pencarian PDF** — buka **Aa → Cari dalam PDF**. Ketik kata atau frasa. Centang **Hanya halaman ini** untuk membatasi pencarian. Hasil menampilkan nomor halaman dan cuplikan. Ketuk hasil untuk membuka lokasinya dan tekan Kembali untuk melihat daftar lagi. Pencarian bisa dibatalkan dan menampilkan hingga 100 hasil pertama.
+- **Sorotan PDF** — tekan dan tahan satu kata sampai terasa getaran, lalu geser ke kata terakhir dan lepaskan. Pilih warna dan tulis catatan jika perlu. Ketuk sorotan untuk mengedit atau menghapusnya. Mengetuk hasil pencarian berwarna jingga di halaman juga membuka editor kutipan.
+- **Kutipan saya** — buka lewat **Aa**. Koordinat disimpan relatif terhadap halaman sehingga sorotan mengikuti zoom dan pergeseran. Kutipan tersimpan di ruang aplikasi, ikut dalam ZIP cadangan, dan tidak mengubah PDF asli.
+
+Pencarian dan pemilihan memerlukan lapisan teks yang dapat diekstrak. Hasil pindai berupa gambar belum mendukung OCR. Gunakan penanda dan catatan halaman untuk PDF tersebut. Urutan kata bisa berbeda pada tata letak multikolom, font khusus, atau dokumen yang membatasi ekstraksi teks.
+
+Pemrosesan berlangsung di perangkat melalui [PdfBox-Android 2.0.27.0](https://github.com/TomRoush/PdfBox-Android) (Apache 2.0). Berkas buku dan teks pencarian tidak diunggah. Pencarian memeriksa halaman secara bertahap dan tidak membuat indeks permanen.
+
 ## Fitur 1.4.1
 
 - **Sorotan EPUB** — tekan lama teks dan pilih **Sorot** pada menu pemilihan. Pilih salah satu dari lima warna, tulis catatan opsional, lalu simpan. Batas tiap kutipan 2.000 karakter.
 - **Kutipan saya** — buka **Aa → Kutipan saya** untuk membaca kutipan dari buku yang aktif, kembali ke sumber, mengganti warna atau catatan, dan menghapus dengan pilihan urungkan. Posisi menggunakan bab, rentang teks, dan konteks sekitar. Kutipan ikut dalam kedua jenis cadangan.
-- **Pencarian isi** — pilih **Aa → Cari dalam EPUB**. Cari di bab aktif atau seluruh buku dan ketuk cuplikan untuk menuju teks. Pencarian lokal menampilkan hingga 100 kecocokan pertama. PDF dan tulisan dalam gambar belum mendukung pencarian isi dan sorotan.
+- **Pencarian isi EPUB** — pilih **Aa → Cari dalam EPUB**. Cari di bab aktif atau seluruh buku dan ketuk cuplikan untuk menuju teks. Pencarian lokal menampilkan hingga 100 kecocokan pertama.
 
 ## Fitur 1.4.0
 
