@@ -82,6 +82,8 @@ Lima prioritas produk adalah sorotan dan koleksi kutipan, kalender aktivitas, ra
 
 ### 1.5 · Rak dan status membaca
 
+[Versi 1.5.0](../README.md#fitur-150--koleksi) menyimpan rak, antrean, dan penilaian secara lokal. Keanggotaan rak menggunakan ID buku lama. Sampul pilihan disimpan sebagai gambar kecil terpisah. Pengujian mencakup keanggotaan rak, urutan antrean, filter gabungan, daftar keinginan, ulasan, dan penghapusan rak tanpa menghapus buku.
+
 Ubah tab Kategori menjadi Koleksi dengan pilihan kategori, rak pribadi, dan antrean. Pertahankan akses cepat ke Favorit. Sediakan pembuatan rak, pengurutan manual, filter format dan progres, penilaian 1–5 bintang, ulasan pribadi, serta sampul pilihan pengguna.
 
 - Status awal **Belum dibaca** berubah menjadi **Sedang dibaca** setelah ada aktivitas. **Ditunda** dan **Selesai** dipilih pembaca. Membuka halaman terakhir cukup memunculkan tawaran menandai selesai.

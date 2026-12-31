@@ -59,6 +59,7 @@ final class LibraryBackup implements AutoCloseable {
             for(String id:books.library.getAll().keySet()){
                 JSONObject item=books.lookup(id);
                 require(item!=null&&id.matches("[a-f0-9]{16}"));
+                if(books.custom(id).isFile())item.put("customCover",books.cover(id));
                 catalog.put(id,item);
                 File file=books.file(id);
                 if(full&&file.exists()){
@@ -100,6 +101,18 @@ final class LibraryBackup implements AutoCloseable {
                 JSONObject clean=new JSONObject().put("id",id).put("mine",true).put("t",item.getString("t"))
                     .put("a",item.getString("a")).put("y",item.getString("y")).put("n",item.getInt("n"))
                     .put("c",item.getInt("c")).put("added",item.getLong("added"));
+                if(item.has("customCover")&&!books.custom(id).exists()){
+                    String encoded=item.getString("customCover");
+                    require(encoded.length()<=160000);
+                    byte[] jpg=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);
+                    android.graphics.BitmapFactory.Options opt=new android.graphics.BitmapFactory.Options();
+                    opt.inJustDecodeBounds=true;
+                    android.graphics.BitmapFactory.decodeByteArray(jpg,0,jpg.length,opt);
+                    require(opt.outWidth>0&&opt.outWidth<=216&&opt.outHeight>0&&opt.outHeight<=360&&"image/jpeg".equals(opt.outMimeType));
+                    File cover=new File(stage,id+".custom");
+                    Files.write(cover.toPath(),jpg);
+                    staged.add(cover);
+                }
                 titles.put(id,clean.toString());
                 if(books.library.contains(id))conflicts++;
                 if(!files.has(id)&&!books.file(id).exists())missing++;
@@ -129,6 +142,10 @@ final class LibraryBackup implements AutoCloseable {
         }finally{source.delete();}
     }
     Object validate(String key,JSONObject data)throws Exception{
+        if(key.equals("organizer")){
+            String value=data.getString(key);require(value.length()<=2000000);
+            return new JSONObject(value).toString();
+        }
         if(key.matches("dark|serif|awake|invert|won[0-9]{4}-[0-9]{2}-[0-9]{2}|(fit|fav)[a-f0-9]{16}"))
             return data.getBoolean(key);
         if(key.matches("(last|readms)[a-f0-9]{16}|ms[0-9]{4}-[0-9]{2}-[0-9]{2}")){
@@ -193,7 +210,7 @@ final class LibraryBackup implements AutoCloseable {
         for(int i=0;i<ids.length();i++)lib.remove(ids.getString(i));
         require(prefs.commit()&&lib.commit());
         for(int i=0;i<names.length();i++){
-            String name=names.getString(i);require(name.matches("[a-f0-9]{16}[.](book|jpg)"));
+            String name=names.getString(i);require(name.matches("[a-f0-9]{16}[.](book|jpg|custom)"));
             Files.deleteIfExists(new File(books.dir,name).toPath());
         }
         require(journal.delete());

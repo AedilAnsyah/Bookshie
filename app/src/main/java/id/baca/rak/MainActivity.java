@@ -44,6 +44,10 @@ public class MainActivity extends Base {
     Personal personal;
     final java.util.concurrent.ExecutorService imports=java.util.concurrent.Executors.newSingleThreadExecutor();
     boolean busy;
+    String coverId;
+    @Override protected void onSaveInstanceState(Bundle b){
+        b.putString("coverId",coverId);super.onSaveInstanceState(b);
+    }
     LibraryBackup preview;
     AlertDialog waitBox;
     void transferPicker(int code){
@@ -111,7 +115,7 @@ public class MainActivity extends Base {
                         runOnUiThread(()->{
                             if(isDestroyed())return;
                             doneWaiting();dark=pref.getBoolean("dark",false);bars(dark);
-                            web.evaluateJavascript("redrawCatalog();refresh();go('home',-1,true)",null);
+                            web.evaluateJavascript("artwork.clear();redrawCatalog();refresh();go('home',-1,true)",null);
                             message("Pemulihan selesai."+(job.missing>0?" Impor ulang berkas asli untuk menghubungkan progres.":""));
                         });
                     }catch(Exception e){failed();}
@@ -121,6 +125,23 @@ public class MainActivity extends Base {
 
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==44){
+            final String id=coverId;coverId=null;
+            if(result!=RESULT_OK||data==null||data.getData()==null||id==null||busy)return;
+            waiting("Menyiapkan sampul…");
+            imports.execute(()->{
+                try{
+                    personal.setCover(id,data.getData());
+                    runOnUiThread(()->{
+                        if(isDestroyed())return;
+                        doneWaiting();web.evaluateJavascript("coverDone('"+id+"')",null);
+                    });
+                }catch(Exception|OutOfMemoryError ex){
+                    runOnUiThread(()->{if(!isDestroyed()){doneWaiting();message("Gambar tidak terbaca. Coba pilih gambar lain.");}});
+                }
+            });
+            return;
+        }
         if(request>=41&&request<=43){
             if(result==RESULT_OK&&data!=null)transfer(request,data.getData());
             return;
@@ -160,6 +181,7 @@ public class MainActivity extends Base {
     }
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
+        if(b!=null)coverId=b.getString("coverId");
         personal=new Personal(this);web=new WebView(this);
         try{LibraryBackup.recover(personal);}catch(Exception e){
             android.widget.Toast.makeText(this,"Kosongkan ruang lalu buka lagi untuk memulihkan data.",android.widget.Toast.LENGTH_LONG).show();
@@ -187,6 +209,28 @@ public class MainActivity extends Base {
         web.loadUrl("file:///android_asset/index.html");
     }
     public class Bridge {
+        @JavascriptInterface public boolean organize(String data){
+            if(data==null||data.length()>2000000)return false;
+            try{
+                new JSONObject(data);
+                pref.edit().putString("organizer",data).apply();
+                return true;
+            }catch(JSONException e){return false;}
+        }
+        @JavascriptInterface public void pickCover(String id){
+            if(!id.matches("[a-f0-9]{16}")||personal.lookup(id)==null)return;
+            runOnUiThread(()->{
+                if(busy)return;
+                coverId=id;
+                Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("image/*").putExtra(Intent.EXTRA_LOCAL_ONLY,true);
+                try{startActivityForResult(intent,44);}
+                catch(ActivityNotFoundException error){message("Pemilih gambar tidak tersedia.");}
+            });
+        }
+        @JavascriptInterface public void resetCover(String id){
+            if(id.matches("[a-f0-9]{16}"))personal.custom(id).delete();
+        }
         @JavascriptInterface public void transfer(int code){
             if(code>=41&&code<=43)runOnUiThread(()->transferPicker(code));
         }

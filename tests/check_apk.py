@@ -5,7 +5,7 @@ from zipfile import ZipFile
 import sys
 
 allowed = {
-    'app.js', 'catalog.js', 'icons.js', 'index.html', 'style.css', 'reader.js',
+    'app.js', 'catalog.js', 'icons.js', 'index.html', 'style.css', 'reader.js', 'library.js',
     'lucide-LICENSE.txt', 'plus-jakarta-sans-LICENSE.txt',
     'space-grotesk-LICENSE.txt', 'plus-jakarta-sans.woff2', 'space-grotesk.woff2'
 }

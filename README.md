@@ -11,6 +11,16 @@ Pembaca PDF dan EPUB offline untuk Android 8.0 atau lebih baru. Rak awal kosong.
 
 Simpan file asli di tempat aman. Menghapus data aplikasi atau mencopot instalasi dapat menghapus salinan, progres, dan catatan lokal.
 
+## Fitur 1.5.0 · Koleksi
+
+- **Koleksi → Rak saya** untuk membuat dan mengubah rak. Di detail buku, pilih **Atur bacaan** untuk memasukkan buku ke beberapa rak sekaligus. Tombol panah mengubah urutan buku. Menghapus rak mempertahankan buku beserta progresnya.
+- **Antrean** menyimpan urutan bacaan berikutnya. Tandai buku sebagai selesai untuk mengeluarkannya dari antrean. Membuka halaman terakhir hanya menawarkan konfirmasi.
+- **Atur bacaan** menyimpan status, penilaian satu sampai lima bintang, dan ulasan pribadi. Ketuk lagi bintang yang dipilih untuk menghapus rating. Gunakan filter format, status, progres, dan nilai di daftar buku.
+- **Edit buku & kategori** untuk memilih gambar sampul dari perangkat atau mengembalikan sampul asli. File buku tetap utuh.
+- **Keinginan** menyimpan judul dan penulis buku yang ingin dibaca. **Pilih buku acak** mengutamakan buku yang belum dibaca. **Pilihan untukmu** memakai kategori favorit, rating, dan riwayat di perangkat.
+
+Rak, antrean, keinginan, ulasan dan sampul khusus ikut dalam cadangan. Jika pengaturan koleksi sudah ada saat pemulihan, Bookshie mempertahankan pengaturan lokal. Semua fitur ini berfungsi offline.
+
 ## Fitur 1.4.2
 
 - **Pencarian PDF** — buka **Aa → Cari dalam PDF**. Ketik kata atau frasa. Centang **Hanya halaman ini** untuk membatasi pencarian. Hasil menampilkan nomor halaman dan cuplikan. Ketuk hasil untuk membuka lokasinya dan tekan Kembali untuk melihat daftar lagi. Pencarian bisa dibatalkan dan menampilkan hingga 100 hasil pertama.

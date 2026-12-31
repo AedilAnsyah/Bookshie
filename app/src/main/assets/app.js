@@ -66,6 +66,7 @@ function editPersonal(id){
  <label class="field">Kategori<select id="group">${groups.map((g,i)=>'<option value="'+i+'" '+(b.c===i?'selected':'')+'>'+g+'</option>').join('')}</select></label>
  <p class="sub">Kategori bisa diubah kapan saja.</p>
  <button class="pill" onclick="savePersonal('${id}')">Simpan</button>
+ <div class="row"><button class="delete" onclick="Baca.pickCover('${id}')">Pilih sampul</button><button class="delete" onclick="Baca.resetCover('${id}');coverDone('${id}')">Sampul asli</button></div>
  <button class="delete" onclick="askRemoval('${id}')">Hapus dari aplikasi</button>`)
 }
 function savePersonal(id){
@@ -80,7 +81,7 @@ function askRemoval(id){
 }
 function removePersonal(id){
  if(!Baca.deleteBook(id))return
- artwork.delete(id);dismiss();redrawCatalog();s=JSON.parse(Baca.state());render()
+ forget(id);artwork.delete(id);dismiss();redrawCatalog();s=JSON.parse(Baca.state());render()
 }
 
 const fav=b=>s['fav'+b.id], last=b=>s['last'+b.id]||0, pct=b=>last(b)?Math.min(100,Math.max(1,Math.round(((s['p'+b.id]||0)+(b.y==='EPUB'?(s['scroll'+b.id]||0):1))*100/b.n))):0
@@ -97,9 +98,9 @@ const target=()=>`<button class="target box row" onclick="edit()">
 <div class="streak"><span class="fire">${ic('Flame',21)}</span><div><b>${s.streak} hari</b><div class="sub">Streak</div></div></div></button>`
 function home(){
  const history=books.filter(last).sort((a,b)=>last(b)-last(a))
- const b=history[0]||books[0]
+ const b=history.find(x=>statusOf(x)===1)||library.queue.map(find).find(Boolean)||recommend(null)[0]||history[0]||books[0]
  const ids=totals.slice(0,9).map((_,i)=>i).sort((a,b)=>count(b)-count(a)).slice(0,4)
- const picks=books.filter(x=>x!==b).slice(0,12)
+ const picks=recommend(b)
  return `<header class="mast"><div class="row brand"><svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true"><rect width="48" height="48" rx="15" fill="#153e38"/><path d="M7 14Q15 11 23 16V37Q15 32 7 34" fill="#8be0ba"/><path d="M25 16Q33 11 41 14V34Q33 32 25 37" fill="#fff6dc"/><path d="M31 10L37 9V22L34 20L31 22Z" fill="#ff965e"/><path d="M12 24Q15 28 18 24" fill="none" stroke="#153e38" stroke-width="1.9" stroke-linecap="round"/></svg><h1>Bookshie</h1></div>
  <div class="row actions">${search()}${mode()}${btn('importPanel()','Plus','Tambah buku','circle plus')}</div></header>
  <div class="row hero"><svg class="land" viewBox="0 0 360 196" preserveAspectRatio="none" aria-hidden="true">
@@ -116,21 +117,23 @@ function home(){
  ${!b?`<div class="grow"><div class="label row">${ic('LibraryBig',16)} Rak pribadi</div>
  <h1>Mulai membaca</h1><p style="max-width:72%;margin:8px 0 14px">Pilih PDF atau EPUB dari perangkatmu untuk dibaca offline.</p>
  <button class="pill" onclick="importPanel()">${ic('Plus',17)} Tambah buku</button></div>`:`
- <div class="grow"><div class="label row">${ic('BookOpen',15)}${last(b)?'Sedang dibaca':'Rekomendasi'}</div>
+ <div class="grow"><div class="label row">${ic('BookOpen',15)}${last(b)?labels[statusOf(b)]:library.queue.includes(b.id)?'Dalam antrean':'Rekomendasi'}</div>
  <h1 class="clamp" style="${b.t.length>18?'font-size:22px':''}">${b.t}</h1><div class="line writer">${b.a}</div>
  ${last(b)?`<div class="row meter"><div class="progress grow"><div style="width:${pct(b)}%"></div></div>${pct(b)}%</div>`:''}
  <button class="pill" onclick="read('${b.id}')">${last(b)?'Lanjut baca':'Buka buku'} ${ic('ArrowRight',17)}</button></div>
  <button class="feature" onclick="detail('${b.id}')" aria-label="Detail buku">${image(b)}</button>`}</div>
  ${target()}
- ${section('Kategori','Semua 9',"go('cats')")}
+ ${section('Kategori','Semua 9',"switchTab(0);go('cats')")}
  <div class="tiles">${ids.map(i=>`<button class="tile" style="background:var(--${colors[i]})" onclick="go('list',${i})">${ic(catIcons[i],25)}${shorts[i]}</button>`).join('')}</div>
- ${books.length>1?section('Jelajahi buku',books.length+' buku',"go('list')")+'<div class="shelf">'+picks.map(book).join('')+'</div>':''}
+ ${picks.length?section('Pilihan untukmu',books.length+' buku',"go('list')")+'<div class="shelf">'+picks.map(book).join('')+'</div>':''}
  ${books.length?'<button class="box cell mine" onclick="go(\'list\')">'+ic('LibraryBig')+'<b class="grow">Semua buku</b>'+books.length+ic('ChevronRight')+'</button>':''}`
 }
 function categories(){
- return `<header><h1>Kategori</h1><div class="row actions">${search()}${btn("importPanel()","Plus","Tambah buku","circle plus")}</div></header>
+ return `<header><h1>Koleksi</h1><div class="row actions">${search()}${btn("importPanel()","Plus","Tambah buku","circle plus")}</div></header>
+ ${tabs()}${tabIndex?extras():`
  <div class="shortcuts">${myShelf()}<button class="cell box" onclick="go('list')">${ic('BookOpen')}<span><b>Semua buku</b><span class="sub">${books.length} buku offline</span></span></button></div>
- <div class="cats">${groups.slice(0,9).map((name,i)=>`<button class="tile" style="background:var(--${colors[i]})" onclick="go('list',${i})"><div class="bar" style="width:100%">${ic(catIcons[i],24)}<span class="tiny">${count(i)} buku</span></div><h3>${name}</h3></button>`).join('')}</div>`
+ ${books.length?`<button class="bar shuffle" onclick="randomBook()"><b>Pilih buku acak</b>${ic('ArrowRight',18)}</button>`:''}
+ <div class="cats">${groups.slice(0,9).map((name,i)=>`<button class="tile" style="background:var(--${colors[i]})" onclick="go('list',${i})"><div class="bar" style="width:100%">${ic(catIcons[i],24)}<span class="tiny">${count(i)} buku</span></div><h3>${name}</h3></button>`).join('')}</div>`}`
 }
 let pendingSearch
 function searchLater(value){
@@ -143,21 +146,21 @@ function results(){
  if(!$('#results'))return
  let needle=query.trim().toLowerCase()
  const source=sort?reverse:ordered
- let list=source.filter(b=>(cat<0||(cat===b.c))&&(view!=='fav'||fav(b))&&(view!=='recent'||last(b))&&b.key.includes(needle))
+ let list=source.filter(b=>(cat<0||(cat===b.c))&&(view!=='fav'||fav(b))&&(view!=='recent'||last(b))&&matchesBook(b)&&b.key.includes(needle))
  if(view==='recent')list.sort((a,b)=>last(b)-last(a))
  const key=list.map(b=>b.id).join(',')+sort
  const root=$('#results')
  if(list.length&&root.dataset.key===key)return
  root.dataset.key=key
  root.innerHTML=`<div class="bar" style="margin:6px 0 15px"><b>${list.length} buku</b>${view==='recent'?'':`<button class="row tiny" onclick="sort=!sort;results()">${sort?'Z – A':'A – Z'} ${ic('SlidersHorizontal',16)}</button>`}</div>`+
- (!list.length&&view==="list"&&!query?'<div class="empty">'+ic('LibraryBig',46)+'<h2>Rak pribadimu</h2><p>Tambahkan PDF atau EPUB dari HP untuk dibaca kapan saja.</p><button class="pill" onclick="importPanel()">Tambah buku</button></div>':list.length?'<div class="grid">'+list.map(book).join('')+'</div>':`<div class="empty">${ic(view==='fav'?'Heart':'Search',46)}<h2>${view==='fav'&&!query?'Belum ada favorit':'Buku tidak ditemukan'}</h2><p>${view==='fav'?'Ketuk ikon hati pada detail buku untuk menyimpannya.':'Coba judul atau nama penulis lain.'}</p><button class="pill" onclick="go('list')">Lihat koleksi</button></div>`)
+ (!list.length&&!books.length&&view==="list"&&!query?'<div class="empty">'+ic('LibraryBig',46)+'<h2>Rak pribadimu</h2><p>Tambahkan PDF atau EPUB dari HP untuk dibaca kapan saja.</p><button class="pill" onclick="importPanel()">Tambah buku</button></div>':list.length?'<div class="grid">'+list.map(book).join('')+'</div>':`<div class="empty">${ic(view==='fav'?'Heart':'Search',46)}<h2>${view==='fav'&&!query?'Belum ada favorit':'Buku tidak ditemukan'}</h2><p>${view==='fav'?'Ketuk ikon hati pada detail buku untuk menyimpannya.':'Coba judul atau nama penulis lain.'}</p><button class="pill" onclick="go('list')">Lihat koleksi</button></div>`)
  art()
 }
 function collection(){
  let title={fav:'Favorit',list:cat>=0?groups[cat]:'Semua buku',search:'Cari buku',recent:'Riwayat baca'}[view]
  return header(title,btn("importPanel()","Plus","Tambah buku"))+`<label class="box row search">${ic('Search',19)}<input type="search" placeholder="Cari judul atau penulis" class="grow" oninput="searchLater(this.value)"></label>
  ${['list','search'].includes(view)?'<div class="chips">'+['Semua',...shorts,'Tanpa kategori'].map((t,i)=>`<button class="${cat===i-1?'selected':''}" onclick="cat=${i-1};render()">${t}</button>`).join('')+'</div>':''}
- <div id="results"></div>`
+ ${filtersUI()}<div id="results"></div>`
 }
 const week=()=>'<div class="days">'+s.week.map(([d,n,win],i)=>`<div>${['Sen','Sel','Rab','Kam','Jum','Sab','Min'][d]}<div class="center day ${win?'won':''} ${i===6?'today':''}">${win?ic('Check',16):n}</div></div>`).join('')+'</div>'
 function myData(){
@@ -173,21 +176,22 @@ function settings(){
  return `<header><h1>Pengaturan</h1>${mode()}</header><h2>Aktivitas membaca</h2>${target()}${week()}
  <p class="sub" style="margin:16px 0 24px">Capai target setiap hari untuk menjaga streak. Waktu dihitung saat buku terbuka dan dijeda setelah 3 menit tanpa sentuhan.</p>
  <div class="box pref">${[['toggle()',s.dark?'Sun':'Moon','Mode gelap',s.dark?'Aktif':'Nonaktif'],['edit()','Target','Target harian',s.goal+' menit'],["go(\'recent\')",'History','Riwayat baca','Lanjutkan buku sebelumnya'],['myData()','LibraryBig','Data saya','Cadangkan atau pulihkan'],['help()','BookOpen','Cara membaca','Navigasi dan mode malam']].map(([a,i,t,l],idx)=>`<button class="cell box" onclick="${a}"><span class="circle" style="background:var(--${"cafbg"[idx]})">${ic(i)}</span><div class="grow"><h3>${t}</h3><p class="sub">${l}</p></div>${ic('ChevronRight',17)}</button>`).join('')}
- </div><div class="sub center" style="margin-top:24px">Bookshie 1.4.2 · ${books.length} buku offline · 9 kategori</div>`
+ </div><div class="sub center" style="margin-top:24px">Bookshie 1.5.0 · ${books.length} buku offline · 9 kategori</div>`
 }
 function render(){
  clearTimeout(pendingSearch)
  document.documentElement.className=s.dark?'night':''
- $('main').innerHTML=view==='home'?home():view==='cats'?categories():view==='settings'?settings():collection()
+ $('main').innerHTML=view==='home'?home():view==='cats'?categories():view==='settings'?settings():view==='rack'?rackPage():collection()
  if($('#results')){$('input').value=query;results();const chip=$('.selected');if(chip)chip.parentNode.scrollLeft=chip.offsetLeft-65}
  art()
- $('nav').innerHTML='<div>'+['Beranda','Kategori','Favorit','Pengaturan'].map((t,i)=>{
+ $('nav').innerHTML='<div>'+['Beranda','Koleksi','Favorit','Pengaturan'].map((t,i)=>{
  const v=['home','cats','fav','settings'][i]
- return `<button onclick="go('${v}',-1,true)" class="${(view==='list'?'cats':view)===v?'active':''}"><span>${ic(['House','LayoutGrid','Heart','Settings2'][i],21)}</span>${t}</button>`
+ return `<button onclick="go('${v}',-1,true)" class="${(['list','rack'].includes(view)?'cats':view)===v?'active':''}"><span>${ic(['House','LayoutGrid','Heart','Settings2'][i],21)}</span>${t}</button>`
  }).join('')+'</div>'
 }
 function go(v,c=-1,tab=false){
- if(tab)stack=[];else stack.push({view,cat,query,scroll:scrollY})
+ if(tab)stack=[];else stack.push({view,cat,query,filters,scroll:scrollY})
+ filters={}
  view=v;cat=c;query='';render();scrollTo(0,0)
  if(v==='search')$('input').focus()
 }
@@ -195,6 +199,7 @@ function goBack(){
  if($('.overlay')){dismiss();return true}
  const prev=stack.pop()
  if(!prev&&view==='home')return false
+ filters=prev?.filters||{}
  view=prev?prev.view:'home';cat=prev?prev.cat:-1;query=prev?prev.query:''
  render();scrollTo(0,prev?prev.scroll:0);return true
 }
@@ -208,15 +213,17 @@ function detail(id){
  panel(`<div class="bar">${btn('dismiss()','X','Tutup')}<button aria-label="Favorit" class="circle" style="background:var(--d)" onclick="favorite('${id}')">${ic('Heart').replace('fill="none"',fav(b)?'fill="currentColor"':'fill="none"')}</button></div>
  ${image(b)}<h2>${b.t}</h2><p style="text-align:center;margin:10px 0">${b.a} · ${b.y}</p>
  <p class="sub" style="text-align:center">${groups[b.c]}<br>${b.n} ${b.y==="EPUB"?"bagian":"halaman"} · Tersedia offline</p>
+ <div class="center tiny" style="margin-top:10px">${labels[statusOf(b)]} ${info(id).rating?' · '+'★'.repeat(info(id).rating):''} ${library.queue.includes(id)?' · Antrean':''}</div>
  ${last(b)?`<div class="center sub" style="margin-top:10px">${ic("Clock3",14)} ${Math.floor((s["readms"+id]||0)/60000)} menit baca · ${s["marks"+id]||0} penanda</div><div class="bar" style="margin:17px 0 9px"><span>${b.y==="EPUB"?"Bagian":"Halaman"} ${s['p'+id]+1}</span><b>${pct(b)}%</b></div><div class="progress"><div style="width:${pct(b)}%"></div></div>`:''}
- <button class="pill" onclick="read('${id}')">${ic('BookOpen')}${last(b)?'Lanjut membaca':'Mulai membaca'}</button>${b.mine?`<button class="delete" onclick="editPersonal('${id}')">Edit buku & kategori</button>`:''}`)
+ <button class="pill" onclick="read('${id}')">${ic('BookOpen')}${last(b)?'Lanjut membaca':'Mulai membaca'}</button>
+ <button class="delete" onclick="manage('${id}')">Atur bacaan</button>${b.mine?`<button class="delete" onclick="editPersonal('${id}')">Edit buku & kategori</button>`:''}`)
 }
 function favorite(id){
  const value=!s['fav'+id];Baca.favorite(id,value);s['fav'+id]=value
  if(view==='fav')results()
  detail(id)
 }
-function read(id){dismiss();Baca.read(id,find(id).rawTitle||find(id).t)}
+function read(id){pendingRead=id;dismiss();Baca.read(id,find(id).rawTitle||find(id).t)}
 function help(){
  panel(`<div class="bar"><h2>Cara membaca</h2>${btn('dismiss()','X','Tutup')}</div>
  <p style="margin:20px 0">Geser ke kiri atau kanan untuk pindah halaman. Ketuk bagian tengah untuk menyembunyikan kontrol. Ketuk nomor halaman untuk melompat.</p>
@@ -237,8 +244,8 @@ function edit(m=s.goal){
  <button class="pill" onclick="Baca.target(minutes);dismiss();refresh()">Simpan target</button>`)
 }
 function refresh(){
- const previous=s;s=JSON.parse(Baca.state())
- if(previous&&['cats','list','search','fav'].includes(view))return
+ const previous=s;s=JSON.parse(Baca.state());loadLibrary();const returning=!!pendingRead;afterReading()
+ if(previous&&!returning&&['cats','list','search','fav'].includes(view))return
  const left=($('.shelf')&&$('.shelf').scrollLeft)||0;render();if($('.shelf'))$('.shelf').scrollLeft=left}
 redrawCatalog()
 refresh()

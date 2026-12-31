@@ -121,9 +121,32 @@ final class Personal {
             }
         return count;
     }
+    File custom(String id){return new File(dir,id+".custom");}
+    void setCover(String id,Uri uri)throws IOException{
+        if(!id.matches("[a-f0-9]{16}")||!library.contains(id)||!"content".equals(uri.getScheme()))throw new IOException();
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inJustDecodeBounds=true;
+        try(InputStream in=app.getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,options);}
+        if(options.outWidth<=0||options.outHeight<=0)throw new IOException();
+        options.inJustDecodeBounds=false;
+        options.inSampleSize=1;
+        while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>900)options.inSampleSize*=2;
+        try(InputStream in=app.getContentResolver().openInputStream(uri)){saveCover(id,BitmapFactory.decodeStream(in,null,options));}
+    }
+    void saveCover(String id,Bitmap bitmap)throws IOException{
+        if(bitmap==null)throw new IOException();
+        File tmp=File.createTempFile("cover",".part",dir);
+        try{
+            Bitmap thumb=Bitmap.createScaledBitmap(bitmap,216,Math.max(1,Math.min(360,216*bitmap.getHeight()/bitmap.getWidth())),true);
+            try(FileOutputStream output=new FileOutputStream(tmp)){
+                if(!thumb.compress(Bitmap.CompressFormat.JPEG,76,output))throw new IOException();
+            }finally{if(thumb!=bitmap)thumb.recycle();}
+            if(!tmp.renameTo(custom(id)))throw new IOException();
+        }finally{bitmap.recycle();tmp.delete();}
+    }
     String cover(String id){
         if(!id.matches("[a-f0-9]{16}"))return "";
-        try(FileInputStream in=new FileInputStream(new File(dir,id+".jpg"));ByteArrayOutputStream out=new ByteArrayOutputStream()){
+        try(FileInputStream in=new FileInputStream(custom(id).exists()?custom(id):new File(dir,id+".jpg"));ByteArrayOutputStream out=new ByteArrayOutputStream()){
             byte[] buf=new byte[8192];int n;
             while((n=in.read(buf))!=-1)out.write(buf,0,n);
             return android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
@@ -140,7 +163,7 @@ final class Personal {
     boolean remove(String id){
         if(!id.matches("[a-f0-9]{16}")||!library.contains(id))return false;
         if(file(id).exists()&&!file(id).delete())return false;
-        new File(dir,id+".jpg").delete();
+        new File(dir,id+".jpg").delete();custom(id).delete();
         library.edit().remove(id).apply();
         SharedPreferences.Editor e=app.getSharedPreferences("rak",0).edit();
         for(String k:new String[]{"last","p","fav","scroll","marks","readms","pace","words","fit","timer","paused","furthest","quotes"})e.remove(k+id);

@@ -82,6 +82,13 @@ public final class OfflineChecks extends Instrumentation {
         String id=p.importStream(new ByteArrayInputStream(pdf),"Uji");
         String other=p.importStream(new ByteArrayInputStream(epub),"Uji");
         p.change(id,"Contoh","Anonim",2);
+        p.saveCover(id,android.graphics.Bitmap.createBitmap(72,108,android.graphics.Bitmap.Config.ARGB_8888));
+        String cover=p.cover(id);
+        check(!cover.isEmpty()&&p.custom(id).isFile(),"custom cover");
+        String organizer=new org.json.JSONObject().put("queue",new org.json.JSONArray().put(id))
+            .put("racks",new org.json.JSONArray().put(new org.json.JSONObject().put("name","Uji")
+                .put("ids",new org.json.JSONArray().put(id)))).toString();
+        prefs.edit().putString("organizer",organizer).commit();
         prefs.edit().putInt("p"+id,1).putFloat("scroll"+other,.4f).putBoolean("fav"+id,true)
             .putLong("readms"+id,90000L).putString("marks"+id,"{\"1\":{\"note\":\"Tes\"}}").putInt("goal",25).commit();
         String quotes="[{\"chapter\":0,\"start\":5,\"text\":\"dua tiga\",\"color\":2,\"note\":\"Uji\"}]";
@@ -111,6 +118,7 @@ public final class OfflineChecks extends Instrumentation {
         ByteArrayOutputStream full=new ByteArrayOutputStream(),data=new ByteArrayOutputStream();
         try(LibraryBackup b=new LibraryBackup(p)){b.write(full,true);b.write(data,false);}
         check(p.remove(id)&&p.remove(other),"remove");
+        check(!p.custom(id).exists(),"remove custom cover");
         prefs.edit().clear().commit();
         try(LibraryBackup b=new LibraryBackup(p)){
             b.preview(new ByteArrayInputStream(data.toByteArray()));
@@ -125,6 +133,8 @@ public final class OfflineChecks extends Instrumentation {
             check(b.missing==0&&b.conflicts==0,"full");b.merge();
         }
         check(prefs.getString("quotes"+id,"").equals(pdfQuotes),"PDF quote restore");
+        check(cover.equals(p.cover(id))&&p.custom(id).exists(),"cover restore");
+        check(new org.json.JSONObject(prefs.getString("organizer","{}")).getJSONArray("queue").getString(0).equals(id),"queue restore");
         check(p.all().length()==2&&prefs.getLong("readms"+id,0)==90000&&prefs.getFloat("scroll"+other,0)==.4f
             &&prefs.getBoolean("fav"+id,false)&&prefs.getInt("goal",0)==25&&prefs.getString("marks"+id,"").contains("Tes"),"restore");
         prefs.edit().putInt("goal",45).commit();
