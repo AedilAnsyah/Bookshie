@@ -171,12 +171,18 @@ public final class OfflineChecks extends Instrumentation {
                 check(visible[0],"PDF overlay after zoom");
             }
             if(reader.isEpub){
-                java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
-                String[] selected={null};
-                runOnMainSync(()->reader.article.evaluateJavascript(
-                    "Array.from(document.querySelectorAll('mark'),m=>m.textContent).join('')",
-                    value->{selected[0]=value;latch.countDown();}));
-                check(latch.await(5,java.util.concurrent.TimeUnit.SECONDS)&&"\"dua tiga\"".equals(selected[0]),"restored highlight "+selected[0]);
+                // The page becomes readable before both asynchronous JS calls have drawn its marks.
+                long deadline=SystemClock.elapsedRealtime()+5000;
+                String selected=null;
+                do {
+                    java.util.concurrent.CompletableFuture<String> result=new java.util.concurrent.CompletableFuture<>();
+                    runOnMainSync(()->reader.article.evaluateJavascript(
+                        "Array.from(document.querySelectorAll('mark'),m=>m.textContent).join('')",result::complete));
+                    selected=result.get(2,java.util.concurrent.TimeUnit.SECONDS);
+                    if("\"dua tiga\"".equals(selected))break;
+                    SystemClock.sleep(100);
+                }while(SystemClock.elapsedRealtime()<deadline);
+                check("\"dua tiga\"".equals(selected),"restored highlight "+selected);
             }
             boolean[] ok={false};
             runOnMainSync(()->{
