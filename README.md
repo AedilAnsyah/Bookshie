@@ -11,6 +11,13 @@ Pembaca PDF dan EPUB offline untuk Android 8.0 atau lebih baru. Rak awal kosong.
 
 Simpan file asli di tempat aman. Menghapus data aplikasi atau mencopot instalasi dapat menghapus salinan, progres, dan catatan lokal.
 
+## Fitur 1.5.1 · Filter dan sinopsis
+
+- Ketuk Format, Status, Progres atau Nilai untuk memilih filter di panel bawah. Hapus pilihan satu per satu atau ketuk **Atur ulang**.
+- Buka detail buku untuk membaca sinopsis. Gunakan **Edit buku & kategori** untuk menambah atau mengubahnya secara offline.
+- Impor EPUB membaca deskripsi jika tersedia. Sinopsis ikut dalam cadangan lengkap maupun data saja.
+- Pengujian lokal mencakup build Android, pemeriksaan APK kosong dan tes antarmuka offline pada layar 360 px.
+
 ## Fitur 1.5.0 · Koleksi
 
 - **Koleksi → Rak saya** untuk membuat dan mengubah rak. Di detail buku, pilih **Atur bacaan** untuk memasukkan buku ke beberapa rak sekaligus. Tombol panah mengubah urutan buku. Menghapus rak mempertahankan buku beserta progresnya.

@@ -166,14 +166,35 @@ function complete(id){
  library.queue=library.queue.filter(k=>k!==id)
  if(persist()){dismiss();render()}
 }
-function filtersUI(){
- return '<div class="filters">'+[
-  ['format','Format',['PDF','EPUB']],
-  ['status','Status',labels],
-  ['progress','Progres',['0%','1–49%','50–99%','100%']],
-  ['rating','Nilai',['1 ★','2 ★','3 ★','4 ★','5 ★']]
- ].map(([k,label,options])=>`<select aria-label="${label}" onchange="filters['${k}']=this.value;results()"><option value="">${label}</option>${options.map((t,i)=>`<option value="${i}" ${String(filters[k])===String(i)?'selected':''}>${t}</option>`).join('')}</select>`).join('')+'</div>'
+const filterTypes={
+ format:['Format',['PDF','EPUB']],
+ status:['Status',labels],
+ progress:['Progres',['0%','1–49%','50–99%','100%']],
+ rating:['Nilai',['1 ★','2 ★','3 ★','4 ★','5 ★']]
 }
+function filtersUI(){
+ const active=Object.keys(filters)
+ return '<div class="filters">'+Object.entries(filterTypes).map(([key,[title]])=>
+  `<button aria-haspopup="dialog" aria-pressed="${key in filters}" onclick="showFilter('${key}')">${title}${ic('ChevronRight',14)}</button>`
+ ).join('')+'</div>'+(!active.length?'':`<div class="applied">${active.map(key=>
+  `<button onclick="setFilter('${key}','')">${filterTypes[key][1][filters[key]]} ${ic('X',13)}</button>`
+ ).join('')}<button class="link" onclick="resetFilters()">Atur ulang</button></div>`)
+}
+function showFilter(key){
+ const [title,options]=filterTypes[key]
+ panel(`<section role="dialog" aria-label="${title}" class="picker">${head(title)}
+ ${['Semua '+title.toLowerCase(),...options].map((text,i)=>{
+  const value=i?String(i-1):''
+  const selected=(filters[key]||'')===value
+  return `<button class="choice" aria-pressed="${selected}" data-value="${value}" onclick="setFilter('${key}','${value}')">${key==='rating'&&i?i+' bintang':text}<span>${selected?ic('Check',15):''}</span></button>`
+ }).join('')}</section>`)
+}
+function setFilter(key,value){
+ if(value==='')delete filters[key]
+ else filters[key]=value
+ dismiss();render()
+}
+function resetFilters(){filters={};render()}
 function matchesBook(b){
  const {format,status,progress,rating}=filters
  const p=pct(b)

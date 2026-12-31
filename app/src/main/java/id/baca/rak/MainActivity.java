@@ -252,7 +252,7 @@ public class MainActivity extends Base {
         }
         @JavascriptInterface public String personalBooks(){return personal.all().toString();}
         @JavascriptInterface public String cover(String id){return personal.cover(id);}
-        @JavascriptInterface public void editBook(String id,String title,String author,int category){personal.change(id,title,author,category);}
+        @JavascriptInterface public void editBook(String id,String title,String author,int category,String summary){personal.change(id,title,author,category,summary);}
         @JavascriptInterface public boolean deleteBook(String id){return personal.remove(id);}
 
         @JavascriptInterface public String state(){

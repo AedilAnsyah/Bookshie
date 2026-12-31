@@ -76,14 +76,17 @@ final class Personal {
             String id=key.substring(0,16);
             if(library.contains(id)&&file(id).exists())return null;
             boolean epub=head=='P';
-            String[] meta={title,author};
+            String[] meta={title,author,""};
             int count=inspect(tmp,epub,id,dir,meta);
             title=meta[0];author=meta[1];
             JSONObject item=new JSONObject().put("id",id).put("t",clean(title,"Buku pribadi")).put("a",clean(author,"Penulis belum diisi"))
+                .put("summary",meta[2]).put("summarySource","epub")
                 .put("n",count).put("y",epub?"EPUB":"PDF").put("c",9).put("mine",true).put("added",System.currentTimeMillis());
             JSONObject pending=lookup(id);
             if(pending!=null){
                 for(String field:new String[]{"t","a","c","added"})item.put(field,pending.get(field));
+                if(pending.has("summary"))item.put("summary",pending.optString("summary"))
+                    .put("summarySource",pending.optString("summarySource"));
             }
             if(!tmp.renameTo(file(id)))throw new IOException("Gagal menyimpan salinan");
             if(!library.edit().putString(id,item.toString()).commit())throw new IOException("Penyimpanan penuh");
@@ -95,7 +98,7 @@ final class Personal {
 
             if(epub){
                 try(Epub book=new Epub(tmp)){
-                    if(meta!=null){meta[0]=clean(book.title,meta[0]);meta[1]=clean(book.author,meta[1]);}count=book.paths.size();
+                    if(meta!=null){meta[0]=clean(book.title,meta[0]);meta[1]=clean(book.author,meta[1]);meta[2]=book.description;}count=book.paths.size();
                     try{
                         byte[] img=book.coverBytes();
                         if(img!=null){
@@ -152,10 +155,12 @@ final class Personal {
             return android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
         }catch(IOException e){return "";}
     }
-    void change(String id,String title,String author,int category){
+    void change(String id,String title,String author,int category,String summary){
         JSONObject book=lookup(id);
         if(book==null||category<0||category>9)return;
         try{
+            if(summary!=null&&summary.length()<=3000&&!summary.equals(book.optString("summary")))
+                book.put("summary",summary).put("summarySource","user");
             book.put("t",clean(title,book.getString("t"))).put("a",clean(author,"Penulis belum diisi")).put("c",category);
             library.edit().putString(id,book.toString()).apply();
         }catch(JSONException ignored){}

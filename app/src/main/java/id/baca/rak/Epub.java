@@ -12,7 +12,7 @@ final class Epub implements Closeable {
     private final ZipFile archive;
     final List<String> paths=new ArrayList<>(), labels=new ArrayList<>();
     final Map<String,String> media=new HashMap<>();
-    String title="",author="",cover;
+    String title="",author="",description="",cover;
     private static String text(Document d,String name){
         for(Element e:d.getAllElements())if(e.tagName().equals(name)||e.tagName().endsWith(":"+name))return e.text();
         return "";
@@ -51,6 +51,8 @@ final class Epub implements Closeable {
             String opf=root.attr("full-path");
             Document d=parse(opf,true);
             title=text(d,"title");author=text(d,"creator");
+            description=Jsoup.parseBodyFragment(text(d,"description")).text();
+            if(description.length()>3000)description=description.substring(0,2999)+"…";
             Map<String,String> files=new HashMap<>(),toc=new HashMap<>();
             String nav="",ncx="";
             for(Element e:d.select("manifest item")){

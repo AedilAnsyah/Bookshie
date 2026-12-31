@@ -100,6 +100,7 @@ final class LibraryBackup implements AutoCloseable {
                 require(item.has("t")&&item.has("a")&&item.has("added"));
                 JSONObject clean=new JSONObject().put("id",id).put("mine",true).put("t",item.getString("t"))
                     .put("a",item.getString("a")).put("y",item.getString("y")).put("n",item.getInt("n"))
+                    .put("summary",item.optString("summary")).put("summarySource",item.optString("summarySource"))
                     .put("c",item.getInt("c")).put("added",item.getLong("added"));
                 if(item.has("customCover")&&!books.custom(id).exists()){
                     String encoded=item.getString("customCover");

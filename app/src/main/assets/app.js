@@ -64,14 +64,14 @@ function editPersonal(id){
  <label class="field">Judul<input maxlength="180" id="title" value="${b.t}"></label>
  <label class="field">Penulis<input maxlength="180" id="author" value="${b.a}"></label>
  <label class="field">Kategori<select id="group">${groups.map((g,i)=>'<option value="'+i+'" '+(b.c===i?'selected':'')+'>'+g+'</option>').join('')}</select></label>
- <p class="sub">Kategori bisa diubah kapan saja.</p>
+ <label class="field">Sinopsis<textarea id="summary" maxlength="3000" placeholder="Tentang buku ini…">${plain(b.summary||'')}</textarea></label>
  <button class="pill" onclick="savePersonal('${id}')">Simpan</button>
  <div class="row"><button class="delete" onclick="Baca.pickCover('${id}')">Pilih sampul</button><button class="delete" onclick="Baca.resetCover('${id}');coverDone('${id}')">Sampul asli</button></div>
  <button class="delete" onclick="askRemoval('${id}')">Hapus dari aplikasi</button>`)
 }
 function savePersonal(id){
  if(!$('#title').value.trim()){$('#title').focus();return}
- Baca.editBook(id,$('#title').value,$('#author').value,Number($('#group').value))
+ Baca.editBook(id,$('#title').value,$('#author').value,Number($('#group').value),$('#summary').value.trim())
  redrawCatalog();render();detail(id)
 }
 function askRemoval(id){
@@ -153,7 +153,7 @@ function results(){
  if(list.length&&root.dataset.key===key)return
  root.dataset.key=key
  root.innerHTML=`<div class="bar" style="margin:6px 0 15px"><b>${list.length} buku</b>${view==='recent'?'':`<button class="row tiny" onclick="sort=!sort;results()">${sort?'Z – A':'A – Z'} ${ic('SlidersHorizontal',16)}</button>`}</div>`+
- (!list.length&&!books.length&&view==="list"&&!query?'<div class="empty">'+ic('LibraryBig',46)+'<h2>Rak pribadimu</h2><p>Tambahkan PDF atau EPUB dari HP untuk dibaca kapan saja.</p><button class="pill" onclick="importPanel()">Tambah buku</button></div>':list.length?'<div class="grid">'+list.map(book).join('')+'</div>':`<div class="empty">${ic(view==='fav'?'Heart':'Search',46)}<h2>${view==='fav'&&!query?'Belum ada favorit':'Buku tidak ditemukan'}</h2><p>${view==='fav'?'Ketuk ikon hati pada detail buku untuk menyimpannya.':'Coba judul atau nama penulis lain.'}</p><button class="pill" onclick="go('list')">Lihat koleksi</button></div>`)
+ (!list.length&&!books.length&&view==="list"&&!query?'<div class="empty">'+ic('LibraryBig',46)+'<h2>Rak pribadimu</h2><p>Tambahkan PDF atau EPUB dari HP untuk dibaca kapan saja.</p><button class="pill" onclick="importPanel()">Tambah buku</button></div>':list.length?'<div class="grid">'+list.map(book).join('')+'</div>':Object.keys(filters).length?`<div class="empty"><h2>Tidak ada buku yang cocok</h2><button class="pill" onclick="resetFilters()">Atur ulang filter</button></div>`:`<div class="empty">${ic(view==='fav'?'Heart':'Search',46)}<h2>${view==='fav'&&!query?'Belum ada favorit':'Buku tidak ditemukan'}</h2><p>${view==='fav'?'Ketuk ikon hati pada detail buku untuk menyimpannya.':'Coba judul atau nama penulis lain.'}</p><button class="pill" onclick="go('list')">Lihat koleksi</button></div>`)
  art()
 }
 function collection(){
@@ -176,7 +176,7 @@ function settings(){
  return `<header><h1>Pengaturan</h1>${mode()}</header><h2>Aktivitas membaca</h2>${target()}${week()}
  <p class="sub" style="margin:16px 0 24px">Capai target setiap hari untuk menjaga streak. Waktu dihitung saat buku terbuka dan dijeda setelah 3 menit tanpa sentuhan.</p>
  <div class="box pref">${[['toggle()',s.dark?'Sun':'Moon','Mode gelap',s.dark?'Aktif':'Nonaktif'],['edit()','Target','Target harian',s.goal+' menit'],["go(\'recent\')",'History','Riwayat baca','Lanjutkan buku sebelumnya'],['myData()','LibraryBig','Data saya','Cadangkan atau pulihkan'],['help()','BookOpen','Cara membaca','Navigasi dan mode malam']].map(([a,i,t,l],idx)=>`<button class="cell box" onclick="${a}"><span class="circle" style="background:var(--${"cafbg"[idx]})">${ic(i)}</span><div class="grow"><h3>${t}</h3><p class="sub">${l}</p></div>${ic('ChevronRight',17)}</button>`).join('')}
- </div><div class="sub center" style="margin-top:24px">Bookshie 1.5.0 · ${books.length} buku offline · 9 kategori</div>`
+ </div><div class="sub center" style="margin-top:24px">Bookshie 1.5.1 · ${books.length} buku offline · 9 kategori</div>`
 }
 function render(){
  clearTimeout(pendingSearch)
@@ -208,6 +208,18 @@ function panel(inner){
  document.body.style.overflow='hidden'
  $('#modal').innerHTML=`<div class="overlay" onclick="if(event.target===this)dismiss()"><div class="panel">${inner}</div></div>`;art()
 }
+function synopsis(b){
+ if(!b.summary)return ''
+ const source={cover:'Cuplikan sampul belakang',epub:'Deskripsi EPUB',book:'Ringkasan Bookshie',adapted:'Diolah dari sampul belakang'}[b.summarySource]||'Ditulis sendiri'
+ return `<section class="blurb"><b>Sinopsis</b><p class="short">${plain(b.summary)}</p>
+ <div class="sub">${plain(source)}</div>
+ <button hidden class="link" aria-expanded="false" onclick="toggleSynopsis(this)">Selengkapnya</button></section>`
+}
+function toggleSynopsis(button){
+ const short=$('.blurb p').classList.toggle('short')
+ button.setAttribute('aria-expanded',String(!short))
+ button.textContent=short?'Selengkapnya':'Ringkas'
+}
 function detail(id){
  let b=find(id)
  panel(`<div class="bar">${btn('dismiss()','X','Tutup')}<button aria-label="Favorit" class="circle" style="background:var(--d)" onclick="favorite('${id}')">${ic('Heart').replace('fill="none"',fav(b)?'fill="currentColor"':'fill="none"')}</button></div>
@@ -216,7 +228,10 @@ function detail(id){
  <div class="center tiny" style="margin-top:10px">${labels[statusOf(b)]} ${info(id).rating?' · '+'★'.repeat(info(id).rating):''} ${library.queue.includes(id)?' · Antrean':''}</div>
  ${last(b)?`<div class="center sub" style="margin-top:10px">${ic("Clock3",14)} ${Math.floor((s["readms"+id]||0)/60000)} menit baca · ${s["marks"+id]||0} penanda</div><div class="bar" style="margin:17px 0 9px"><span>${b.y==="EPUB"?"Bagian":"Halaman"} ${s['p'+id]+1}</span><b>${pct(b)}%</b></div><div class="progress"><div style="width:${pct(b)}%"></div></div>`:''}
  <button class="pill" onclick="read('${id}')">${ic('BookOpen')}${last(b)?'Lanjut membaca':'Mulai membaca'}</button>
+ ${synopsis(b)}
  <button class="delete" onclick="manage('${id}')">Atur bacaan</button>${b.mine?`<button class="delete" onclick="editPersonal('${id}')">Edit buku & kategori</button>`:''}`)
+ const p=$('.blurb p')
+ if(p&&p.scrollHeight>p.clientHeight+1)$('.blurb button').hidden=false
 }
 function favorite(id){
  const value=!s['fav'+id];Baca.favorite(id,value);s['fav'+id]=value

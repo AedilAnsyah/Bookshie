@@ -66,7 +66,7 @@ public final class OfflineChecks extends Instrumentation {
             z.putNextEntry(new ZipEntry("META-INF/container.xml"));
             z.write("<container><rootfiles><rootfile full-path='book.opf'/></rootfiles></container>".getBytes());
             z.putNextEntry(new ZipEntry("book.opf"));
-            z.write("<package><metadata><title>Uji</title></metadata><manifest><item id='a' href='a.xhtml' media-type='application/xhtml+xml'/></manifest><spine><itemref idref='a'/></spine></package>".getBytes());
+            z.write("<package><metadata><title>Uji</title><description>&lt;b&gt;Cerita&lt;/b&gt; baru</description></metadata><manifest><item id='a' href='a.xhtml' media-type='application/xhtml+xml'/></manifest><spine><itemref idref='a'/></spine></package>".getBytes());
             z.putNextEntry(new ZipEntry("a.xhtml"));
             z.write("<html><body><p>Satu dua tiga empat lima</p></body></html>".getBytes());
         }
@@ -81,7 +81,7 @@ public final class OfflineChecks extends Instrumentation {
         byte[] pdf=pdf(),epub=epub();
         String id=p.importStream(new ByteArrayInputStream(pdf),"Uji");
         String other=p.importStream(new ByteArrayInputStream(epub),"Uji");
-        p.change(id,"Contoh","Anonim",2);
+        p.change(id,"Contoh","Anonim",2,"Sinopsis uji");
         p.saveCover(id,android.graphics.Bitmap.createBitmap(72,108,android.graphics.Bitmap.Config.ARGB_8888));
         String cover=p.cover(id);
         check(!cover.isEmpty()&&p.custom(id).isFile(),"custom cover");
@@ -127,12 +127,15 @@ public final class OfflineChecks extends Instrumentation {
         check(p.all().length()==0&&prefs.getString("quotes"+other,"").contains("dua tiga"),"pending and quotes");
         p.importStream(new ByteArrayInputStream(pdf),"New");
         check(p.lookup(id).getString("t").equals("Contoh")&&prefs.getInt("p"+id,0)==1,"relink");
+        check(p.lookup(id).getString("summary").equals("Sinopsis uji"),"summary relink");
         p.remove(id);p.remove(other);prefs.edit().clear().commit();
         try(LibraryBackup b=new LibraryBackup(p)){
             b.preview(new ByteArrayInputStream(full.toByteArray()));
             check(b.missing==0&&b.conflicts==0,"full");b.merge();
         }
         check(prefs.getString("quotes"+id,"").equals(pdfQuotes),"PDF quote restore");
+        check(p.lookup(id).getString("summary").equals("Sinopsis uji")&&
+            p.lookup(other).getString("summary").equals("Cerita baru"),"PDF and EPUB descriptions");
         check(cover.equals(p.cover(id))&&p.custom(id).exists(),"cover restore");
         check(new org.json.JSONObject(prefs.getString("organizer","{}")).getJSONArray("queue").getString(0).equals(id),"queue restore");
         check(p.all().length()==2&&prefs.getLong("readms"+id,0)==90000&&prefs.getFloat("scroll"+other,0)==.4f
